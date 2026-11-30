@@ -1,7 +1,7 @@
 // Journey save: a reload carries on where you were; it never undoes anything. node tools/save-test.mjs
 // Checks: land (day, hour, wool, Hank's kit, training, the map, a pen's gate and kit, every sheep: name, look, ailments, spot), a death
 //   saved at once (a reload can't bring it back), coyotes on the hunt come back, a cemetery (built, rows, graves), at sea (alongside the last island, the hold),
-//   an old / mangled save (unknown fields, a broken part, a spot in a rock) still loads, a new journey and the end forget it
+//   an old / mangled save (unknown fields, a broken part, a spot in a rock) still loads, a new journey and the end forget it, hard reset wipes every collies.* key
 import { open } from './harness.mjs';
 const h = await open();
 const page = h.page;
@@ -93,6 +93,16 @@ await page.evaluate(() => GAME.resetGame());
 ok('a new journey: no save', !(await page.evaluate(() => localStorage.getItem(GAME.JOURNEY_KEY))));
 await page.evaluate(() => { GAME.journeySave(); GAME.finishGame(5); });
 ok('the end: no save', !(await page.evaluate(() => localStorage.getItem(GAME.JOURNEY_KEY))));
+
+// 7. hard reset: every collies.* key gone, the reload's pagehide saves nothing back
+await reload();
+await page.evaluate(() => { GAME.journeySave(); GAME.saveFlock(); localStorage.setItem('collies.tut', '1'); localStorage.setItem('collies.ambVolume.v1', '{"vol":0.3,"mute":true}'); localStorage.setItem('other.key', '1'); });
+const had7 = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('collies.')).length);
+await Promise.all([page.waitForNavigation(), page.evaluate(() => GAME.hardReset())]);
+await page.waitForFunction(() => window.GAME, null, { timeout: 60000 });
+// (the new page writes its default volumes back at boot)
+const left7 = await page.evaluate(() => ({ c: Object.keys(localStorage).filter(k => k.startsWith('collies.') && !/Volume/.test(k)), amb: localStorage.getItem('collies.ambVolume.v1'), o: localStorage.getItem('other.key') }));
+ok('hard reset: all collies.* gone, others kept', had7 >= 4 && !left7.c.length && !/0\.3|true/.test(left7.amb || '') && left7.o === '1', { had7, left7 });
 
 ok('no errors', !h.errors.length, h.errors.slice(0, 3));
 await h.close();
