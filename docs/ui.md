@@ -38,7 +38,7 @@
 - **Journey save** (`JOURNEY`, `localStorage['collies.journey']`): a reload carries on; it never undoes. Written every `T.save.every` s
   of play, at dawn, when the tab hides, and at once on a death (`mournSheep`): no save-scumming. No save / load button: the title shows
   ▶ day · flock (`#tSave`; ✖ forgets it), the first dog in resumes (`startGame` → `journeyResume`). Gone on a new journey, at the end,
-  "Start a fresh flock". Host / offline only. Closed tab: the world waits (nothing runs). Not in the practice (docs/tutorial.md).
+  "Start a fresh flock". Host / offline only. Beside it, Hard reset (`hardReset`, ×2 to confirm): every `collies.*` key, then a reload. Closed tab: the world waits (nothing runs). Not in the practice (docs/tutorial.md).
   Each section keeps its own (`onSave`): `core` (clock, `G.time`, tally, wool, hints, lost, training), `flock` (every living sheep's plain
   fields, look, mum, spot), `dogs`, `hank` (spot, kit), `pass` (fuel, ice gate, walls, yeti), `graves`, `yards` (cemeteries: built, rows, `Y.n`), `where` (land: `devJump` to the
   flock's s, then every saved spot that fits; sea: `seaStart` alongside the last island reached, `SEA.saved`), `pens` (gates, bought kit,

@@ -19671,7 +19671,7 @@ expose(() => ({ DOGS, DOGS_KEY, DOG_ITEMS, dogGear, cycleDogBreed, dogLook, dogS
 // D-pad ↑↓ pick, ←→ hat, Ⓧ wool/coat, Ⓨ colour/collar, LB/RB extras,
 // Ⓐ new name, right stick turns, Ⓑ/View back.
 // =====================================================================
-const BARN = { open: false, pick: false, bf: { g: null, c: null, s: null }, tab: 'sheep', sel: null, dog: 0, ll: null, lkit: 0, kin: 0, kinHist: [], col: PAINT_SWATCH[0], erase: false, size: 0.05, rot: -0.7, drag: null, fresh: 0, outfit: 0, kit: 0, mem: false, w: 0, h: 0 };
+const BARN = { open: false, pick: false, bf: { g: null, c: null, s: null }, tab: 'sheep', sel: null, dog: 0, ll: null, lkit: 0, kin: 0, kinHist: [], col: PAINT_SWATCH[0], erase: false, size: 0.05, rot: -0.7, drag: null, fresh: 0, wipe: 0, outfit: 0, kit: 0, mem: false, w: 0, h: 0 };
 const ACC_OUTFITS = [[], ['scarf'], ['bowtie'], ['shades'], ['flower'], ['scarf', 'shades'], ['bowtie', 'flower'], ['scarf', 'flower'], ['bowtie', 'shades']];
 const barnFlock = () => G.sheep.filter(s => !s.dead);
 const barnLlamas = () => LLAMAS.filter(L => L.tame > 0);   // LLAMA WARDROBE: ours (broken or a guard)
@@ -20021,7 +20021,7 @@ const barnSec = (label, id, body, cls = 'swatches') => `<div class="sec"><span c
 function openBarn(sel) {
   if (BARN.open || (G.mode !== 'play' && G.mode !== 'title') || (NET.role === 'guest' && NET.dead)) return false;
   const flock = barnFlock(), guest = NET.role === 'guest';
-  BARN.open = true; BARN.fromTitle = G.mode === 'title'; BARN.fresh = 0; BARN.mem = false; BARN.listKey = ''; keys.clear();
+  BARN.open = true; BARN.fromTitle = G.mode === 'title'; BARN.fresh = BARN.wipe = 0; BARN.mem = false; BARN.listKey = ''; keys.clear();
   BARN.sel = sel && flock.includes(sel) ? sel : flock.includes(BARN.sel) ? BARN.sel : flock[0] || null;
   if (!barnDogs().includes(BARN.dog)) BARN.dog = barnDogs()[0] ?? 0;
   const lls = barnLlamas(); BARN.ll = sel && sel.isLlama && lls.includes(sel) ? sel : lls.includes(BARN.ll) ? BARN.ll : lls[0] || null;   // LLAMA WARDROBE
@@ -20050,6 +20050,7 @@ function openBarn(sel) {
       <button type="button" class="bbtn" id="barnMemBtn" hidden></button>
       <span class="hankVol"></span><span class="ambVol"></span>
       ${BARN.fromTitle && !guest ? '<button type="button" class="bbtn" id="barnFresh">Start a fresh flock</button>' : ''}
+      ${BARN.fromTitle && !guest ? '<button type="button" class="bbtn" id="barnWipe" title="Forget everything: flock, dogs, bones, gear, settings, practice">Hard reset</button>' : ''}
       <button type="button" class="bbtn go" id="barnBack">${BARN.fromTitle || MENU.pause ? 'Back' : 'Back to the trail'}</button></div>
     <div class="barnPad" id="barnPad"></div>
   </div>`;
@@ -20076,7 +20077,7 @@ function barnTab(tab) {
   if (!BARN_TABS.includes(tab)) tab = 'sheep';
   if (!barnTabOK(tab)) return false;
   breedPickOpen(false);
-  BARN.tab = tab; BARN.drag = null; BARN.fresh = 0;
+  BARN.tab = tab; BARN.drag = null; BARN.fresh = BARN.wipe = 0;
   if (tab === 'kin') { BARN.kin = BARN.sel ? BARN.sel.lid : 0; BARN.kinHist = []; }   // LINEAGE: the selected sheep's tree
   const ward = document.getElementById('barnWard'); if (!ward) return true;
   if (BARN.tab === 'sheep') ward.innerHTML =
@@ -20123,6 +20124,7 @@ function barnClick(e) {
   if (b.id === 'barnBack' || b.id === 'barnX') { closeBarn(); return; }
   if (d.tab) { barnTab(d.tab); return; }
   if (b.id === 'barnMemBtn') { BARN.mem = !BARN.mem; barnRefresh(); return; }
+  if (b.id === 'barnWipe') { if (BARN.wipe) hardReset(); else { BARN.wipe = 1; barnRefresh(); } return; }
   if (b.id === 'barnFresh') { if (BARN.fresh) { freshFlock(); BARN.fresh = 0; BARN.sel = barnFlock()[0] || null; barnModel(); } else BARN.fresh = 1; barnRefresh(); return; }
   if (BARN.tab === 'dogs') {
     const slot = BARN.dog;
@@ -20301,6 +20303,7 @@ function barnRefresh() {
     }
     if (note) note.textContent = '';
   }
+  const wp = document.getElementById('barnWipe'); if (wp) { wp.textContent = BARN.wipe ? 'Really? Wipe it all' : 'Hard reset'; wp.classList.toggle('warn', !!BARN.wipe); }
   const fr = document.getElementById('barnFresh'); if (fr) { fr.textContent = BARN.fresh ? 'Really? Forget this flock' : 'Start a fresh flock'; fr.classList.toggle('warn', !!BARN.fresh); }
   // the fallen: a button with the count; the list only when it's asked for
   const M = FLOCK.memorial, mem = document.getElementById('barnMem'), mb = document.getElementById('barnMemBtn');
@@ -20712,7 +20715,14 @@ function freshFlock() {
   FLOCK.home = []; FLOCK.memorial = []; FLOCK.journeys = 0; kinIn([], 1);   // (LINEAGE: a fresh family)
   if (G.mode === 'title') spawnFlock();
 }
-expose(() => ({ FLOCK, FLOCK_KEY, saveFlock, freshFlock }));   // FLOCK SAVE
+// Hard reset (barn on the title): every `collies.*` key goes, then a reload. Writes are off till then
+// (pagehide would save the journey again).
+function hardReset() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('collies.')) localStorage.removeItem(k); } catch (e) {}
+  try { Storage.prototype.setItem = () => {}; } catch (e) {}
+  location.reload();
+}
+expose(() => ({ FLOCK, FLOCK_KEY, saveFlock, freshFlock, hardReset }));   // FLOCK SAVE
 
 // =====================================================================
 // LINEAGE (KIN, issue #176) — every sheep's family. s.lid: its record in KIN.recs { i, n name, r ram, m mum, f sire, j journey, d day
