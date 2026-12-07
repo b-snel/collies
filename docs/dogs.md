@@ -60,3 +60,4 @@
   barks work, its stick tugs the holder, mash pounce to wriggle free (`heldDogInput`, `T.dogHeld`).
 - **Jump** (Ⓨ / Space / [ / ⤴, `startJump`, `T.jump`): a hop on the spot (`d.hopT`, `hopH`); sprinting, a long vault.
   Mid-air: rams, pouncing dogs, flying sheep and cougar leaps miss. Clears fences, not the trough one. Lie is LT.
+- **Shot** (docs/gun.md): `hurtDog`; dead: `d.dead` (and `ko`): Hank doesn't come, it doesn't come round (`dogOutStep`), 🕯️ over it; `reviveShot`/`reviveDog` clear it.

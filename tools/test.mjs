@@ -46,6 +46,7 @@ const SECTIONS = {
   'MICE & CATS': 'cat-test',
   'CAT LOOKS': 'cat-test',
   FISHING: 'fish-test',
+  GUN: 'gun-test',
   'ONLINE CO-OP': 'net-test sea-net-test hybrid-test line-test role-test', 'DEV MENU': '',   // (window.GAME's exports: by name only)
 };
 // other files → tests ('*': all); a test's own file runs it; anything else: none

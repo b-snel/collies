@@ -32,4 +32,6 @@
     `VAG.good` (a discount, capped). Each act also `VAG.annoy` (decays /h): at `leave` a spiteful line, off out of sight (`vagLeave`),
     gone `awayH` h, back at a pitch ahead of the flock (`vagBack`). Online: `NET_TYPES.vag`, `vagSay`, `vagFx`.
   - **At sea**: his Laser (`docs/sailing.md`): out in Cold Harbour's bay, first met at the first island.
+  - **Rounds** 🔫 (row 2, `ammo`): `T.vendor.ammo` for Hank's rifle (docs/gun.md), one box a pitch, on land. Shot: hurt, he's off (`vagLeave`);
+    dead (`VAG.st 'dead'`): packed up, lying there, out of reach, never sails.
 - **Trading Post** (`POST`, `postPen`): desert, no water, the foot of the pass; the vagabond's last pitch is by it.
