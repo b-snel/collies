@@ -30,13 +30,15 @@ in the east rim, a road leads down to Cold Harbour. No cut: it's all one land.
 The sea (issue #74): herd the flock down the road and up the gangway, cast off; the flock on a boat's deck, sailed island to island (stop at any, or sail on by) to the Promised Land
 (a wind that goes round, fronts, sheets, tiller, reefs, anchor), orcas to a kraken on the way. Alongside an island: ashore for flowers, salt, water, buried chests.
 A sheep overboard: throw it a life ring, haul it in. The Promised Land: that wins.
+Hank's rifle 🔫 on his back: bonk him from behind, it drops; a dog carries it, Ⓑ shoots (head, heart: dead). Empty to start ("bone dry");
+rounds dug up or dear from the vagabond. Anything alive can be shot dead, Hank too (`reviveShot`: for later).
 First time: a practice at the corral (seven lessons from an afternoon to the next morning, the sun waits; 🎓 on the title: again).
 
 ### Run
 
 - `node tools/serve.mjs` → http://localhost:8000 (`file://` won't work).
 - `?debug`: FPS + dev menu (`` ` `` or click the FPS line; `DEV_STOPS`, `DEV_CHEATS`): the whole journey as a strip, click a
-  spot to go there (`devJump(s)` on land, `devSea(i, under)` at sea; the URL keeps it: `?go=m`, `?sea=…`); cheats as buttons. Keys: `]` +1 h, `N` dusk, `B` dawn, `K` coyote, `X` coyotes dig into a pen, `J`
+  spot to go there (`devJump(s)` on land, `devSea(i, under)` at sea; the URL keeps it: `?go=m`, `?sea=…`); cheats as buttons (🔫: Hank's rifle at the dog's nose, `devGun`). Keys: `]` +1 h, `N` dusk, `B` dawn, `K` coyote, `X` coyotes dig into a pen, `J`
   cougar hunts, `V` falcon, `O` flock +10 days, `F` to the Trading Post, ≥120 🧶 (the vagabond there too; 🎒 button: to him, `GAME.vagGo()`),
   `H` a bite, two wounds, a death and Hank stocked, 🤒 button: the pox, `L` to the snakes, `U` to Falcon Canyon,
   `T` foot of the pass, `Y` its top (the yeti), `Z` a blizzard, `\` llamas by the dog (again: one a guard, in a blanket and a pack); `6` ducks by the dog; `7` to the trials (again: every event scored); `I` to sea / on to the next island,
@@ -125,6 +127,7 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
 - ECOSYSTEM
 - RAM FOLDS
 - FISHING (the rod, the line, the fight, the bowl, FSND, drawing, the overlay)
+- GUN (the rifle, a shot, the dead, rounds, GSND, drawing, the overlay)
 - SAILING (waves, WIND, the boat, LIFE RINGS, STATIONS, mooring, route, ISLANDS, Hank at sea, HAZARDS, KRAKEN, chase camera, sky, water, drawing, HUD + chart, flow)
 - TUTORIAL
 - game flow
@@ -253,6 +256,8 @@ A new feature registers itself in its own section: its reset `onReset`, its draw
 - `ROD` (`holdKind 'rod'`; `ROD.by`; `ROD.ph` '' 'wind' 'air' 'float' 'bite' 'fight' 'land'), `rodPress(R, d)` (Ⓑ or a right-stick swing with it), `rodFight(d)` (updateDog: LT digs in), `fishHelp(d)` (Ⓑ by a dog with a fish on: TEAM HEAVE, no pounce)
 - `d.fish` (0…`T.fish.carry`; drawn by `dogPackSync(pk, k, salt, dt, snap, fish)`), `fishCam(dogs)` (CAMERA: the line out in the frame), `fishWater(x, z)` / `fishWaterY(x, z)`
 - `BOWL` / `bowlTake()` (a cat eats one), `bowlSet(p, how)` / `bowlSpot(p)`
+- `GUN` (`holdKind 'gun'`; `GUN.hank`: on his back), `gunBonked(dx, dz)` (a hit on Hank from behind), `gunPress`, `gunDig(sp, d)`, `gunBoxStock()`
+- `HANK.dead` / `d.dead` / `VAG.st 'dead'` / `k.dead` / `F.dead` / `n.dead` (shot: stays so), `reviveShot(e)`, `BODIES`
 
 ### Tests (headless Chromium via `tools/harness.mjs`)
 
@@ -357,6 +362,7 @@ A change to a system updates its file (a new system: a new file + its line here)
 - `docs/cat-looks.md`: drawing cats and mice: breeds, coats, the model, poses, the tail, held from the scruff, long hair (solid tufts: `catTuft`, a swinging bib, outlined on the silhouette only: `catInk`), the Norwegian (one real cat's coat), mice, holes, icons.
 - `docs/fishing.md`: the rod, casting, bites, the fight (beat, runs, leaps, team heave), the pack, the bowl, online, save.
 - `docs/eco.md`: the ecosystem: each leg's mice, ducks, fish, strays, coyotes, cougars, falcons (a population model); what the game reads from it and feeds it.
+- `docs/gun.md`: Hank's rifle: on his back, knocked off, carried, a shot (aim, spread, zones), rounds (dug, bought), the dead, online, save.
 - `docs/tutorial.md`: the practice before day 1: lessons, steps, what's off meanwhile, the card and markers, how it ends, when it's offered.
 
 ### Icons
@@ -375,7 +381,7 @@ Plain symbols stay text (→ ✔ ✖ ★ ♥ Ⓐ).
 - DOM styles that move: write them only when they change (`will-change` them): a restyle every frame starves the game loop.
 - Fixed light count, so shaders never recompile.
 - Grass/depth `DataTexture`s need `unpackAlignment = 1`.
-- Every three.js geometry, material or object made takes a `Math.random()` (its uuid): a feature that's off in `?sim` makes its own lazily (first use), so seeded runs keep their dice (LLAMAS: `spitGeo`, `llamaHalterGeo`, `llamaGear`; MUDDY DOGS: `paws`, coat copies, flies), or on its own dice (`ownDice`: the vagabond's 🧪 mat; THE ICE CAVE's block, then `CAVE_DICE` draws for what it replaced). Anything that draws each step (the goats looking about: `goatDice`, though they're gone) too: take none away. Else the seeded tests all move.
+- Every three.js geometry, material or object made takes a `Math.random()` (its uuid): a feature that's off in `?sim` makes its own lazily (first use), so seeded runs keep their dice (LLAMAS: `spitGeo`, `llamaHalterGeo`, `llamaGear`; MUDDY DOGS: `paws`, coat copies, flies), or on its own dice (`ownDice`: the vagabond's 🧪 mat; GUN's rifle and bodies; THE ICE CAVE's block, then `CAVE_DICE` draws for what it replaced). Anything that draws each step (the goats looking about: `goatDice`, though they're gone) too: take none away. Else the seeded tests all move.
 - `CACHE` in `sw.js`: `build.js` names it from a hash of the site. Never bump it by hand.
 - World gen must not see the sea or the harbour (`SEA_LIVE`, `HARB.mask` come after its draws): else the whole world moves. Nor the base
   camp (pushed onto `PASS.fires` after them), nor the ice cave (cut into the rim at the end of the pass scenery, its hearth and his pen's fire pushed on then; the top fire moved up by him), nor the door

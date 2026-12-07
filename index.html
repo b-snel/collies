@@ -890,6 +890,14 @@ const T = {
     waters: { stream: { trout: 0.8, perch: 0.17, golden: 0.03 }, river: { trout: 0.3, perch: 0.25, catfish: 0.28, salmon: 0.14, golden: 0.03 },
       lake: { perch: 0.52, catfish: 0.3, trout: 0.15, golden: 0.03 }, sea: { mackerel: 0.84, salmon: 0.13, golden: 0.03 } },
     bowl: { r: 1.1, gap: [0.3, 0.45, 0.6, 0.8], every: 1 }, toss: { add: 6, mul: 0.9, up: 5 } },
+  // GUN: Hank's rifle. len m; back: rad off straight behind him a pounce knocks it off; range m; aim: rad of cone (aim assist); spread: rad, near…at
+  // range; cd s; kick m shoved back; scare m (the bang); high: m up a falcon can be hit; left: m behind, it goes back on his back; ammo0 at the start, max
+  // rounds; dig: p a dig spot has rounds, n of them; dmg: hp off per zone (head, heart: dead); hp: by kind (÷); bleed: h a shot sheep bleeds out
+  // (body, leg, graze); bodies: at most this many lying about; toss: as the rod's. on: off in ?sim (gun-test turns it on)
+  gun: { on: !SIM, len: 1.05, back: 1.25, range: 45, aim: 0.14, spread: [0.04, 0.5], cd: 0.9, kick: 0.15, scare: 30, high: 9, left: 120, ammo0: 0, max: 15,
+    dig: { p: 0.25, n: [1, 3] }, dmg: { head: 9, heart: 9, body: 0.6, leg: 0.35, graze: 0.15 }, bleed: [6, 14, 30], bodies: 16,
+    hp: { sheep: 1, dog: 1, hank: 1.3, vag: 1.3, coyote: 1, cougar: 1.6, falcon: 0.5, duck: 0.4, cat: 0.5, mouse: 0.2, llama: 1.5, wild: 1.3, yeti: 4, snake: 0.4 },
+    toss: { add: 5, mul: 0.9, up: 4 } },
   // dogs
   dogWalk: 9, dogSprint: 13.5, dogCreep: 3.2, dogAccel: 16, dogR: 0.4,
   staminaDrain: 0.3, staminaRegen: 0.4,
@@ -1106,6 +1114,7 @@ const T = {
     torch: { speed: 1, pull: 0, grip: 0 },   // MOUNTAIN PASS: a stick from a fire camp
     vag: { speed: 0.3, pull: 9, grip: 0.08, reach: 1.05, lift: 0 },   // VAGABOND: by the coat tails (he flails; dragged a little)
     rod: { speed: 0.95, pull: 0, grip: 0 }, rodFight: { speed: 0, pull: 1, grip: 0.012 },   // FISHING: the rod in its jaws (free); a fish on (it stands to it; trains grip)
+    gun: { speed: 0.95, pull: 0, grip: 0 },   // GUN: Hank's rifle in its jaws
   },
   // ROPES: one coiled off the trail on each leg (lat m out). n nodes seg m apart, r m thick; grav m/s²; slide m/s²: sliding friction on the
   // ground; fric/air: drag /s on the ground / in the air; iters: passes; bend: stiffness (0…1, folds tighter than bendMin× two links resisted); reach/mouthY: where a dog holds it; kick: a dog
@@ -1185,6 +1194,7 @@ const T = {
     // hungry), inbred (× 1 − kin·F, at least kinMin); ÷ his mood (vagRate). confirm: s to bark again and it's sold. stars: worth per ★
     fold: { price: 15 },   // RAM FOLDS: hurdles, put up by the pen picked on 📍 (one a camp)
     rod: { price: 12 }, bowl: { price: 6 },   // FISHING: a rod (at the buying dog's feet), a cat bowl (by the pen picked on 📍)
+    ammo: { price: 16, n: 3 },   // GUN: a box of n rounds, one a pitch (dear: most of a ram)
     sell: { base: 9, lamb: 0.45, year: 0.8, old: 0.45, wool: [0.6, 1.2], ram: 1.35, brave: 0.4, champ: 3, bell: 1.2, sick: 0.35, hungry: 0.5, kin: 1.6, kinMin: 0.3, confirm: 4, stars: 0.4 } },
   // VAGABOND (VAG): the one trader, on foot along the trail (selling T.vendor's wares). walk/run m/s. Pitches: 1–2 a land leg (own rng, a new seed
   // each journey), the last at the Trading Post; past: m the flock's past his before he packs and walks on. callR m, callGap s: his cues. tradeR: a
@@ -6496,6 +6506,8 @@ function newStats() {
     catsLost: 0,   // MICE & CATS: ours gone (taken, starved)
     mice: 0,   // MICE & CATS: caught by ours
     miceAte: 0,   // MICE & CATS: food the mice had from the troughs
+    shot: 0,   // GUN: sheep shot
+    shots: 0,   // GUN: rounds fired
   };
 }
 const G = {
@@ -6511,7 +6523,7 @@ const G = {
 };
 const isNight = (h = G.clock.hour) => h >= T.nightStart || h < T.nightEnd;
 const living = () => G.sheep.filter(s => !s.dead);
-const LOSS_KINDS = ['eaten', 'starved', 'old', 'salt', 'thirst', 'cougar', 'falcon', 'snake', 'bled', 'infect', 'pox', 'cast', 'cold', 'drowned', 'shark', 'kraken', 'siren', 'left'];
+const LOSS_KINDS = ['eaten', 'starved', 'old', 'salt', 'thirst', 'cougar', 'falcon', 'snake', 'bled', 'infect', 'pox', 'cast', 'cold', 'drowned', 'shark', 'kraken', 'siren', 'left', 'shot'];   // (GUN: shot)
 const SEA_LOSS = ['drowned', 'shark', 'kraken', 'siren', 'left'];   // SAILING: lost at sea, or left on the mountain when the flock went down to the boat (no body to bury)
 const lostCount = () => LOSS_KINDS.reduce((a, k) => a + (G.stats[k] || 0), 0);   // every sheep lost this journey
 expose(() => ({ G, living, lostCount }));   // GAME STATE
@@ -6612,6 +6624,7 @@ function killSheep(s, why) {
   else if (why === 'falcon') { G.stats.falcon = (G.stats.falcon || 0) + 1; toast(lossLine(s, why), 'bad'); Sound.sad(); }   // (FALCON: eaten on the nest)   // (its wool flies up in the tree: COUGARS)
   else if (why === 'cold') { G.stats.cold = (G.stats.cold || 0) + 1; burst(s.x, s.y + 0.6, s.z, 14, '#dff3ff', { speed: 1, up: 2.5, grav: 1 }); toast(lossLine(s, why), 'bad'); Sound.sad(); }   // MOUNTAIN PASS: frozen
   else if (why === 'cast') { G.stats.cast = (G.stats.cast || 0) + 1; burst(s.x, s.y + 0.6, s.z, 12, '#f3eee6', { speed: 1, up: 2.5, grav: 1 }); toast(lossLine(s, why), 'bad'); Sound.sad(); }   // CAST: never got back up
+  else if (why === 'shot') { G.stats.shot = (G.stats.shot || 0) + 1; burst(s.x, s.y + 0.6, s.z, 16, '#c0392b', { speed: 2, up: 2.5, grav: -4 }); toast(lossLine(s, why), 'bad'); Sound.sad(); }   // GUN
   else if (why === 'starved') { G.stats.starved++; burst(s.x, s.y + 0.6, s.z, 12, '#d8d0c0', { speed: 1, up: 2.5, grav: 1 }); toast(lossLine(s, why), 'bad'); Sound.sad(); }
   else if (SEA_LOSS.includes(why)) { G.stats[why] = (G.stats[why] || 0) + 1; toast(lossLine(s, why), 'bad'); Sound.sad(); }   // SAILING
   else if (why === 'snake' || why === 'bled' || why === 'infect' || why === 'pox') { G.stats[why] = (G.stats[why] || 0) + 1; burst(s.x, s.y + 0.6, s.z, 12, why === 'bled' ? '#c0392b' : '#a8b878', { speed: 1, up: 2.5, grav: 1 }); toast(lossLine(s, why), 'bad'); Sound.sad(); }   // VET (SHEEP POX)
@@ -8129,11 +8142,13 @@ function updateDog(d, inp, dt) {
   // pounce, or shake whatever's in its mouth (a gate it lets go of first; ROPES: in a tug of war, a heave)
   const tug = d.holdKind === 'rope' && d.holding.tug ? d.holding : null;
   const rod = d.holdKind === 'rod' ? d.holding : null;   // FISHING: Ⓑ casts, strikes, heaves
+  const gun = d.holdKind === 'gun' ? d.holding : null;   // GUN: Ⓑ fires
   d.dugIn = !!((tug || (rod && rodFight(d))) && inp.lie);   // ROPES: LT in a tug: dug in (FISHING: a fish on)
   if (d.pounceBuf > 0) {
     if (d.holding && d.holdKind === 'gate') releaseHold(d, false);
     if (tug) { tugTap(tug, d); d.pounceBuf = 0; }
     else if (rod) { rodPress(rod, d); d.pounceBuf = 0; }
+    else if (gun) { gunPress(gun, d); d.pounceBuf = 0; }
     else if (d.holding || bucketOf(d)) { shakeHold(d); d.pounceBuf = 0; }
     else if (inp.lie) d.pounceBuf = 0;
     else if (fishHelp(d)) d.pounceBuf = 0;   // FISHING: by a dog with a fish on: a hand with the heave
@@ -8142,6 +8157,7 @@ function updateDog(d, inp, dt) {
   if (inp.shake && d.holdKind !== 'station') {   // right stick: a swing shakes what's in its mouth (ROPES: in a tug, a heave; SAILING: not a station)
     if (tug) tugTap(tug, d);
     else if (rod) rodPress(rod, d);   // FISHING
+    else if (gun) gunPress(gun, d);   // GUN
     else if (d.holding || bucketOf(d)) shakeHold(d);
   }
   if (inp.jump) startJump(d);
@@ -8177,7 +8193,7 @@ function updateDog(d, inp, dt) {
   const ox = d.x, oz = d.z;
   d.x += d.vx * dt; d.z += d.vz * dt;
   collideDog(d);
-  if (d.holdKind === 'rod' && overWater(d.x, d.z)) { d.x = ox; d.z = oz; d.vx = d.vz = 0; }   // FISHING: the rod in its jaws, it stops at the water's edge
+  if ((d.holdKind === 'rod' || d.holdKind === 'gun') && overWater(d.x, d.z)) { d.x = ox; d.z = oz; d.vx = d.vz = 0; }   // FISHING: the rod in its jaws, it stops at the water's edge
   if (overWater(d.x, d.z)) {
     if (!inSea(d.x, d.z)) { startSwim(d); return; }   // walked into the river, the sea, the lake: paddling now (drops what it holds)
     if (inSea(d.x, d.z)) {   // SAILING: over the rail, nothing under it: into the sea (the quay's edge: it stops, unless it leapt)
@@ -8395,6 +8411,7 @@ function dogOut(d) {
 }
 function dogOutStep(d, dt) {
   const R = T.rescue;
+  if (d.dead) { d.stunT = Math.max(d.stunT, 0.1); return; }   // GUN: shot dead: nobody brings it round (reviveShot)
   if (SEA.on && !(d.air && d.air.drown)) { if (d.stunT <= 0) reviveDog(d, true); return; }   // (SAILING: no Hank to spare; it comes round)
   if (!(d.air && d.air.swim)) d.stunT = Math.max(d.stunT, 0.1);   // flat out: no control
   if (G.mode === 'play' && G.time - (d.koAt || G.time) > R.giveUp && !(HANK.rescue && HANK.rescue.d === d && HANK.rescue.phase !== 'go')) {   // nobody's been: it comes to on its own
@@ -8415,7 +8432,7 @@ function drownStep(d, a, dt) {
 function reviveDog(d, self = false) {
   const R = T.rescue;
   if (d.air && d.air.swim) { d.air.drown = false; d.air.tow = null; }
-  d.ko = false; d.koAt = 0; d.stunT = 0; d.hp = Math.max(d.hp, T.dogHp.revive); d.stamina = Math.max(d.stamina, R.stamina); d.exhausted = false; d.hurtAt = G.time;
+  d.ko = false; d.dead = false; d.koAt = 0; d.stunT = 0; d.hp = Math.max(d.hp, T.dogHp.revive); d.stamina = Math.max(d.stamina, R.stamina); d.exhausted = false; d.hurtAt = G.time;
   train(d, 'grit', T.train.gritKO);
   rescueFx(self ? 'self' : 'up', d);
 }
@@ -9286,6 +9303,7 @@ function grabPick(d) {
   const ag = appleGrip(d, mx, mz, bd); if (ag) { best = ag.a; kind = 'apple'; bd = ag.dd; }   // APPLES
   const tg = torchGrip(d, mx, mz, bd); if (tg) { best = tg.t; kind = 'torch'; bd = tg.dd; }   // MOUNTAIN PASS: a fire camp's stick
   const fg = rodGrip(d, mx, mz, bd); if (fg) { best = ROD; kind = 'rod'; bd = fg.dd; }   // FISHING: the rod
+  const gg = gunGrip(d, mx, mz, bd); if (gg) { best = GUN; kind = 'gun'; bd = gg.dd; }   // GUN: Hank's rifle
   const sb = T.sea.station.bias;   // SAILING: the boat's gear before a sheep that's wandered into the way
   const sg = stationGrip(d, mx, mz, bd + sb); if (sg) { best = sg.st; kind = 'station'; bd = sg.dd - sb; }   // SAILING: the tiller, a sheet, the halyard, the anchor
   const lg = ringGrip(d, mx, mz, bd + sb); if (lg) { best = lg.r; kind = lg.kind; bd = lg.dd - sb; }   // SAILING: a life ring on its hook, or the line of one that's out
@@ -9305,6 +9323,7 @@ function tryGrab(d) {
   if (kind === 'apple') { applePick(best, d); return true; }   // APPLES
   if (kind === 'torch') { torchPick(best, d); return true; }   // MOUNTAIN PASS
   if (kind === 'rod') { rodPick(best, d); return true; }   // FISHING
+  if (kind === 'gun') { gunPick(best, d); return true; }   // GUN
   if (kind === 'station') { stationBite(best, d); return true; }
   if (kind === 'ring') { ringPick(best, d); return true; }
   if (kind === 'ringRope') { ringRopeBite(best, d); return true; }
@@ -9347,6 +9366,7 @@ function releaseHold(d, fling) {
   if (kind === 'apple') { appleLetGo(H, d, fling); return; }   // APPLES: dropped (on the run: lobbed)
   if (kind === 'torch') { torchLetGo(H, d, fling); return; }   // MOUNTAIN PASS: dropped (on the run: tossed)
   if (kind === 'rod') { rodLetGo(H, d, fling); return; }   // FISHING: dropped (on the run: tossed); the line comes in
+  if (kind === 'gun') { gunLetGo(H, d, fling); return; }   // GUN: dropped (on the run: tossed)
   if (kind === 'vag') { vagLetGo(d); return; }   // VAGABOND: he dusts himself off
   const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), sp = Math.hypot(d.vx, d.vz), F = T.fling, pan = panOf(d.x, d.z), kg = Math.sqrt(dogK(d, 'grip'));   // ROLES: a good grip throws further
   const throwIt = fling && sp > F.minSpeed && G.mode === 'play';
@@ -9401,6 +9421,7 @@ function shakeHold(d) {
   if (kind === 'cougar') { cougarShaken(H, d); return; }   // COUGARS: shaken silly (no scratching a while), then tossed
   if (kind === 'torch') { if (H.lit > 0) torchFx('wave', H.x, H.z); return; }   // MOUNTAIN PASS: a lit one waved about: sparks
   if (kind === 'rod') { rodPress(H, d); return; }   // FISHING
+  if (kind === 'gun') { gunPress(H, d); return; }   // GUN
   if (kind === 'bone' || kind === 'apple') return;   // BONES (APPLES): a good worrying
   if (kind === 'gate') { SFX.creak(pan, 0.25, 1.4); return; }   // a rattle
   if (kind === 'coyote') {
@@ -10758,6 +10779,7 @@ function digUp(sp, d) {
     giveHankClippers(d);
     return;
   }
+  if (gunDig(sp, d)) return;   // GUN: a few rounds
   if (llamaDig(sp, d)) return;   // LLAMA WARDROBE: a guard about: the first find's the llamas', then now and then
   const left = DOG_ITEMS.filter(it => !it.prize && !DOGS.found.includes(it.id));
   if (left.length && (!DOGS.found.length || Math.random() < T.dig.treasure)) {
@@ -12263,6 +12285,7 @@ function boneHit(b, e, kind, dv, nx, nz) {
   } else if (kind === 'hank') {
     e.vx += nx * kv; e.vz += nz * kv; e.stumble = Math.max(e.stumble, Math.min(0.6, 0.25 + dv)); if (e.asleep) { e.asleep = false; e.upT = G.time; }
     if (e.bumpCD <= 0) { e.bumpCD = 2; if (!(b.poop && by && poopSay(by, 'hit'))) hank(pick(['watch_it', 'manners', 'not_me']), null, { force: true }); }
+    gunBonked(nx, nz);   // GUN: from behind, his rifle's off his back
   }
 }
 // what it looks and sounds like (relayed online: fxDef in ONLINE CO-OP)
@@ -13478,6 +13501,7 @@ function cougarsAtNightfall() {
   if (T.eco.on) { const p = ecoCougarP(); for (const k of up) if (Math.random() > p) k.hunts = false; }   // ECOSYSTEM: few about (lean years): some just watch
 }
 function cougarHunt(k, hours = 0) {   // (also the debug key J, and tests)
+  if (k.dead) return;   // GUN: shot
   if (k.state === 'away') { perchCougar(k); k.state = 'perch'; k.t = 0; }
   k.hunts = true; k.driven = 0; k.wait = hours * T.hourSec;
 }
@@ -15367,6 +15391,7 @@ function passAir(s, a, dt) {
 }
 // ---------------- HANK knocked down the mountain, or on the ice ----------------
 function hankTumble(vx, vz, vy) {
+  if (HANK.dead) return;   // GUN
   const hk = HANK; if (hk.rope || hk.air) return;
   hk.air = { h: hk.y, vy, t: 0, spin: 0 }; hk.vx = vx; hk.vz = vz; hk.slide = null; hk.asleep = false; hk.lightAt = 0;
   hankTumbleFx();
@@ -16287,7 +16312,7 @@ expose(() => ({ nadsNew, nadsStep, nadsHang, nadsMats, nadsK, nadsDims, NAD_AT, 
 // hang it from the mouth and turn it by d.cw.
 // =====================================================================
 const _cwv = new THREE.Vector3(), _ce = new THREE.Euler();
-const carryKind = d => { if (bucketOf(d)) return 'bucket'; const k = d.holding && (d.holdKind || netKindOf(d.holding)); return k && k !== 'gate' && k !== 'rope' && k !== 'bone' && k !== 'ring' && k !== 'ringRope' && k !== 'apple' && k !== 'vag' && k !== 'rod' ? k : null; };   // (guests: from what it holds; ROPES: their own physics; VAGABOND: he flails his own way)
+const carryKind = d => { if (bucketOf(d)) return 'bucket'; const k = d.holding && (d.holdKind || netKindOf(d.holding)); return k && k !== 'gate' && k !== 'rope' && k !== 'bone' && k !== 'ring' && k !== 'ringRope' && k !== 'apple' && k !== 'vag' && k !== 'rod' && k !== 'gun' ? k : null; };   // (guests: from what it holds; ROPES: their own physics; VAGABOND: he flails his own way)
 function carrySwing(d, dt) {
   const C = T.carrySwing, kind = d.models ? carryKind(d) : null;
   const w = d.cw || (d.cw = { kind: null, p: 0, r: 0, vp: 0, vr: 0, jolt: 0, hit: 0, clonkT: 0 });
@@ -16797,6 +16822,8 @@ const ART = (({ C, E, R, band, leaf, W }) => {
       ['M16 22v-4.5M16 19.5l-3-2.4M16 18.5l3.4-2.8', null, '#8a5a32', 1.4], [C(12, 13, 1.3) + C(20.5, 12, 1.1) + C(21.5, 17.5, 1), '#8fd46a', 0, 0, 'n'], ['M9.6 11c.9-2.6 3-4.4 5.8-4.9', null, W, 1.6]] },
     hurdle: { L: [['M6 6v22M26 6v22', null, '#7a5230', 3, 'o'], ['M3.5 10.5h25v3h-25ZM3.5 16.5h25v3h-25ZM3.5 22.5h25v3h-25Z', '#c48c52'], ['M7 25L25 11', null, '#a8743f', 2.4, 'o'], ['M4.5 11.2h10', null, W, 1]] },   // RAM FOLDS
     // FISHING: a rod (its reel, the line, the bobber); a cat bowl with a fish in it; a fish
+    rifle: { L: [['M2.5 19.5l9.5-3.2h4.5l.8 3.4h-3.6l-2.2 4.6-6.6 2.2Z', '#9a6636'], ['M13.5 16.8L30 11.2', null, '#4a4e55', 2.6, 'o'], ['M11.5 14.8h7.5l.6 3.6H12Z', '#3a332c'],
+      ['M16.8 18.6a2.2 2.2 0 0 0 3.4.4', null, '#3a332c', 1.3, 'n'], ['M18.5 14.6l1.4-2.4', null, '#8a8f98', 1.4, 'n'], ['M4 20.6l7-2.4', null, W, 1.2, 'n']] },   // GUN
     fishrod: { L: [['M5 29L25 4', null, '#d8b46a', 2.4, 'o'], ['M25 4Q30.5 11 27.5 20.5', null, '#ffffff', 0.9, 'n'], ['M4.5 29.6L9.6 23.2', null, '#a8743f', 3.6, 'o'], [C(11.6, 24.6, 3.1), '#c8ccd4'], [C(11.6, 24.6, 1.2), '#e8473f', 0, 0, 'n'],
       ['M24.3 22.6a3.2 3.2 0 0 1 6.4 0Z', '#e8473f'], ['M24.3 22.6a3.2 3.2 0 0 0 6.4 0Z', '#fff6e0'], ['M27.5 19.4v-1.6', null, '#fff6e0', 1.2, 'n']] },
     bowl: { L: [[E(14.5, 13.2, 6.5, 3.6), '#9fb8c8'], ['M20 13.2l6.2-4.2v8.4Z', '#86a2b4'], [C(11, 12.4, 0.9), ART_INK, 0, 0, 'n'],
@@ -17008,6 +17035,7 @@ const EMOJI_ART = {   // one a line
   '🧬': 'dna',
   '🚧': 'hurdle',   // RAM FOLDS
   '🎣': 'fishrod',   // FISHING
+  '🔫': 'rifle',   // GUN
   '🥣': 'bowl',
   '🐟': 'fish',
   '🌼': 'daisy',
@@ -17219,6 +17247,7 @@ const HINTS = {
   'wild-led': '♈ Got him! Lead him to the flock 🐑 or a pen.',
   castaway: '🏖 ♈ A lonely ram: he follows you. Bring him <b>aboard</b>.',
   fold: '🚧 ♈ <b>A ram fold!</b> Pen the rams in it overnight, gate shut: they court nobody but who\'s in there with them.',   // RAM FOLDS
+  gun: '🔫 <b>Hank\'s rifle!</b> Hold <b>grab</b> to carry it. <b>Ⓑ</b> / <b>right click</b> fires. Rounds: 🦴 dig, 🎒 buy. Head, heart: dead.',   // GUN
   rod: '🎣 <b>A rod!</b> Hold <b>grab</b> to carry it. By water: <b>Ⓑ</b> / <b>right click</b> winds up, again <b>casts</b> (at the top: perfect).',   // FISHING
   'fish-bite': '❗ A bite! <b>Ⓑ</b> now. Not on a nibble: it spooks.',
   'fish-on': '🐟 <b>Fish on!</b> <b>Ⓑ</b> on the beat reels it in. It runs: ⚓ <b>LT</b> / <b>C</b> dig in. It leaps ⤴: <b>step in</b> toward it.',
@@ -17304,6 +17333,7 @@ const TOUCH_HINTS = {
   'llama-ward': '🦙 🧥 → 🏚️', 'llama-cold': '🦙 ❄️ → 🧥 · 🔥', 'llama-pack': '🦙 🎒 ← 🌿 🧂',
   cat: '🐱 🐟 → 🥣 · a few days: yours', 'cat-ours': '🐱 ✔ 🐭 ✖ 🌾', 'cat-hungry': '🐱 🐟 → 🥣!', mice: '🐭 → 🌾 by night · 🐱 ✔',   // MICE & CATS
   duck: '🦆 Gently! Rushed, they fly', trial: '🏆 On a mat: 📣 · again any time · all 8 for 🏆', keg: '🛢 ❄ 🐑 warm · 📣 a nip',   // DUCKS, TRIALS
+  gun: '🔫 Hold ✊ · 💥 fires · rounds: dig, 🎒',   // GUN
   rod: '🎣 Hold ✊ · by water 💥 wind up, 💥 cast', 'fish-bite': '❗ 💥 now!', 'fish-on': '🐟 💥 on the beat · runs: 💤 ⚓ · leaps ⤴: step in', fish: '🐟 → 🥣', bowl: '🥣 🐟 in it: strays come',   // FISHING
   'bucket-full': '🪣 Full! To a pen\'s 💧 trough',
   water: '💧 In! Penned sheep drink',
@@ -17563,6 +17593,7 @@ function drawOverlay(dt) {
   drawBoneOverlay();     // BONES: grab it; throw it
   drawVendorOverlay();   // VENDOR: prices over the mats
   drawFishOverlay();     // FISHING: ✊ the rod, Ⓑ 🎣, the gauge, ❗, the fight, 🐟 ➜ 🥣
+  drawGunOverlay();      // GUN: ✊ 🔫, the aim, the rounds, the dead
   drawBrambleOverlay();  // BRAMBLES: snagged sheep
   drawBonkOverlay();     // BONK SPOTS: cast, bogged and balking sheep, apple trees
   drawDirtOverlay();     // MUDDY DOGS: a muddy dog by a water trough
@@ -18075,6 +18106,7 @@ function resetHank() {
 // ---------------- his walk (runs in the sim step) ----------------
 function updateHank(dt) {
   const hk = HANK;
+  if (hk.dead) { hk.vx = hk.vz = 0; hk.y = hankY(hk.x, hk.z); return; }   // GUN: shot dead (reviveShot)
   // lines said "in a moment" (game time, so they wait while the game does)
   for (let i = hk.pending.length - 1; i >= 0; i--) { const q = hk.pending[i]; if (G.time >= q.at) { hk.pending.splice(i, 1); if (!q.opts.when || q.opts.when()) hank(q.id, q.text, q.opts); } }
   if (SEA.on && (SEA_AWAY || inSea(hk.x, hk.z))) { if (hk.rescue || hk.trunks) { rescueStop(); hk.trunks = hk.swim = false; } seaHank(dt); return; }   // SAILING: he's crew (till he's down the harbour road: on foot, as ever)
@@ -18121,6 +18153,7 @@ function updateHank(dt) {
       hk.stumble = 0.6; hk.bumpCD = 1.5; dg.pounceT = 0; if (hk.asleep) { hk.asleep = false; hk.upT = G.time; }   // (woken up, too) dg.vx *= -0.3; dg.vz *= -0.3;
       burst(hk.x, hk.y + 1.6, hk.z, 10, '#fff3c0', { speed: 2.5, up: 2.5, size: 0.14 }); rumble(dg.player, 0.5, 0.5, 160);
       hank(pick(['watch_it', 'manners', 'not_me']), null, { force: true });
+      gunBonked(-ex, -ez);   // GUN: from behind, his rifle's off his back
     }
     if (e < m && e > 1e-4 && !(dg.hopT > 0)) { dg.x = hk.x + ex / e * m; dg.z = hk.z + ez / e * m; }
   }
@@ -18168,6 +18201,7 @@ function hank(id, text, opts = {}) {
   if (!id && !text) return false;
   if (opts.delay > 0) { hk.pending.push({ at: G.time + opts.delay, id, text, opts: Object.assign({}, opts, { delay: 0 }) }); return true; }
   const key = id || text, t = G.time;
+  if (hk.dead) return hankLog(id, text, false, 'dead');   // GUN
   if (G.mode === 'title') return hankLog(id, text, false, 'title');
   if (hk.asleep && NET.role !== 'guest') return hankLog(id, text, false, 'asleep');
   if (!opts.force && t - hk.lastSay < T.hankGap) return hankLog(id, text, false, 'gap');                     // he chats, but not constantly
@@ -18445,6 +18479,7 @@ function hankNap(dt) {
 // What Hank can see: within T.hankSight (less at night), with no hill in between (eye height 1.9 m). He only calls
 // out coyotes and cougars he can see: each pack once a sighting, a catch once, a cougar's eyes up its tree once a night.
 function hankSees(x, z, y = null, far = 1) {
+  if (HANK.dead) return false;   // GUN
   const hk = HANK, dx = x - hk.x, dz = z - hk.z, d = Math.hypot(dx, dz);
   if (d > (isNight() ? T.hankSightNight : T.hankSight) * far) return false;
   const ey = groundY(hk.x, hk.z) + 1.9, ty = (y === null ? groundY(x, z) : y) + 0.6, n = Math.ceil(d / 2);
@@ -18975,10 +19010,10 @@ function caveDetour(e, g) {
 // runs to it; in the water his swim trunks go on at its edge (hankChange), he swims out, tows it back to the shore (shoreNear) and brings it
 // round there (cpr: it coughs the water up). Once he's ashore again the trunks come off ----------------
 const seaDeep = (x, z) => { if (inSea(x, z)) return false; const i = cellIdxAt(x, z); return seaOK[i] === 1 && terrainH(x, z) < WATER_Y - 0.6; };   // OPEN WATER: the sea or the lake, over his knees
-const rescueDue = () => G.mode === 'play' && !SEA.on && G.dogs.some(d => d.ko);
+const rescueDue = () => G.mode === 'play' && !SEA.on && G.dogs.some(d => d.ko && !d.dead);   // (GUN: not a dead one)
 function rescueNext() {
   const hk = HANK; let best = null, bd = 1e9;
-  for (const d of G.dogs) { if (!d.ko) continue; const e = Math.hypot(d.x - hk.x, d.z - hk.z) - (d.air && d.air.drown ? 40 : 0); if (e < bd) { bd = e; best = d; } }   // the drowning first
+  for (const d of G.dogs) { if (!d.ko || d.dead) continue; const e = Math.hypot(d.x - hk.x, d.z - hk.z) - (d.air && d.air.drown ? 40 : 0); if (e < bd) { bd = e; best = d; } }   // the drowning first
   return best ? { d: best, phase: 'go', t: 0, shore: null, wet: false } : null;
 }
 function rescueStop() {
@@ -19019,7 +19054,7 @@ function rescueGoal() {
 function updateRescue(dt) {
   const hk = HANK; let j = hk.rescue;
   if (G.mode !== 'play') { if (j) rescueStop(); return; }
-  if (j && (!G.dogs.includes(j.d) || !j.d.ko)) { rescueStop(); j = null; }
+  if (j && (!G.dogs.includes(j.d) || !j.d.ko || j.d.dead)) { rescueStop(); j = null; }
   if (j || hk.air || hk.slide) return;
   if (!rescueDue()) { if (hk.trunks && !hk.changeT && !overWater(hk.x, hk.z) && !hk.climb) startChange(false); return; }   // all up: dressed again (on dry land)
   if (!(j = rescueNext())) return;
@@ -19081,7 +19116,7 @@ function lastWords(g) {
     : b >= 0.55 ? pk([`First to the front, always. We'll miss ye, ${n}.`, `Bold as brass, ${n}. Bold as brass.`])
     : b >= 0.4 ? pk([`Steady ${n}. Ye kept the rest o' them right.`, `Never first, never last, ${n}. Always there.`])
     : pk([`Timid wee ${n}. Ye were braver than ye knew.`, `${n} jumped at every twig, an' still walked every mile.`]);
-  const coda = g.why === 'snake' ? pk([' Curse that snake.', '']) : g.why === 'bled' || g.why === 'infect' || g.why === 'pox' ? pk([' I was too late.', '']) : g.why === 'old' ? '' : pk(['', ' Rest easy.']);
+  const coda = g.why === 'snake' ? pk([' Curse that snake.', '']) : g.why === 'shot' ? pk([' Put that rifle down.', '']) : g.why === 'bled' || g.why === 'infect' || g.why === 'pox' ? pk([' I was too late.', '']) : g.why === 'old' ? '' : pk(['', ' Rest easy.']);
   return line + coda;
 }
 // ---------------- what they look like: on Hank, his bag at his hip, the shovel on his back or in his hands ----------------
@@ -19245,13 +19280,13 @@ function lookWords(s) {
 const andList = w => w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : (w[0] || '');
 // the loss toast: "The coyotes got Dolly — in her straw hat and red scarf"
 function lossLine(s, why) {
-  const w = lookWords(s), base = why === 'old' ? `${s.name} died peacefully in ${s.ram ? 'his' : 'her'} sleep, ${s.age | 0} days old` : why === 'starved' ? `${s.name} starved` : why === 'salt' ? `${s.name} wasted away for want of salt` : why === 'thirst' ? `${s.name} died of thirst` : why === 'cold' ? `${s.name} froze` : why === 'cougar' ? `A cougar took ${s.name} up its tree` : why === 'falcon' ? `A falcon took ${s.name} to its nest` : why === 'snake' ? `🐍 ${s.name} died of a snakebite` : why === 'bled' ? `🩸 ${s.name} bled to death` : why === 'infect' ? `🦠 ${s.name}'s wounds went bad` : why === 'pox' ? `🤒 ${s.name} died of the pox` : why === 'cast' ? `🙃 ${s.name} died cast on ${s.ram ? 'his' : 'her'} back` : why === 'drowned' ? `🌊 ${s.name} was lost overboard` : why === 'shark' ? `🦈 A shark took ${s.name}` : why === 'kraken' ? `🐙 The kraken took ${s.name}` : why === 'siren' ? `🧜 ${s.name} swam off after the singing` : why === 'left' ? `🏔️ ${s.name} was left on the mountain` : `The coyotes got ${s.name}`;
+  const w = lookWords(s), base = why === 'old' ? `${s.name} died peacefully in ${s.ram ? 'his' : 'her'} sleep, ${s.age | 0} days old` : why === 'starved' ? `${s.name} starved` : why === 'salt' ? `${s.name} wasted away for want of salt` : why === 'thirst' ? `${s.name} died of thirst` : why === 'shot' ? `🔫 ${s.name} was shot` : why === 'cold' ? `${s.name} froze` : why === 'cougar' ? `A cougar took ${s.name} up its tree` : why === 'falcon' ? `A falcon took ${s.name} to its nest` : why === 'snake' ? `🐍 ${s.name} died of a snakebite` : why === 'bled' ? `🩸 ${s.name} bled to death` : why === 'infect' ? `🦠 ${s.name}'s wounds went bad` : why === 'pox' ? `🤒 ${s.name} died of the pox` : why === 'cast' ? `🙃 ${s.name} died cast on ${s.ram ? 'his' : 'her'} back` : why === 'drowned' ? `🌊 ${s.name} was lost overboard` : why === 'shark' ? `🦈 A shark took ${s.name}` : why === 'kraken' ? `🐙 The kraken took ${s.name}` : why === 'siren' ? `🧜 ${s.name} swam off after the singing` : why === 'left' ? `🏔️ ${s.name} was left on the mountain` : `The coyotes got ${s.name}`;
   if (w.length) return `${base} — in ${s.ram ? 'his' : 'her'} ${andList(w)}`;
-  return why === 'old' ? `${base}. A long life on the trail.` : why === 'starved' ? `${base}… find better grass!` : why === 'salt' ? `${base}… bring salt to the pen's salt lick!` : why === 'thirst' ? `${base}… bring water 🪣 to the pen's trough!` : why === 'cold' ? `${base}… ❄️ → 🔥` : why === 'snake' ? `${base}… 💉 ➜ 🧓` : why === 'bled' ? `${base}… 🩹 ➜ 🧓` : why === 'infect' ? `${base}… 💊 ➜ 🧓` : why === 'pox' ? `${base}… 🧪 ➜ 🧓` : why === 'cast' ? `${base}… 💥 a cast sheep back onto its feet!` : why === 'drowned' ? `${base}… ✊ ➜ 🐑 🌊` : why === 'siren' ? `${base}… 📣` : `${base}…`;
+  return why === 'old' ? `${base}. A long life on the trail.` : why === 'starved' ? `${base}… find better grass!` : why === 'salt' ? `${base}… bring salt to the pen's salt lick!` : why === 'thirst' ? `${base}… bring water 🪣 to the pen's trough!` : why === 'cold' ? `${base}… ❄️ → 🔥` : why === 'snake' ? `${base}… 💉 ➜ 🧓` : why === 'bled' ? `${base}… 🩹 ➜ 🧓` : why === 'infect' ? `${base}… 💊 ➜ 🧓` : why === 'pox' ? `${base}… 🧪 ➜ 🧓` : why === 'shot' ? `${base}… mind where ye point that!` : why === 'cast' ? `${base}… 💥 a cast sheep back onto its feet!` : why === 'drowned' ? `${base}… ✊ ➜ 🐑 🌊` : why === 'siren' ? `${base}… 📣` : `${base}…`;
 }
 // how a sheep we lost went, for the "Fondly remembered" lists: why is one of LOSS_KINDS
 const cleanWhy = w => LOSS_KINDS.includes(w) ? w : 'eaten';
-const lostHow = (why, was = '') => why === 'old' ? 'died of old age' : why === 'starved' ? 'starved' : why === 'salt' ? 'wasted away for want of salt' : why === 'thirst' ? 'died of thirst' : why === 'cold' ? 'froze on the pass' : why === 'cougar' ? `${was}taken up a tree by a cougar` : why === 'falcon' ? `${was}carried off by a falcon` : why === 'snake' ? 'died of a snakebite' : why === 'bled' ? 'bled to death' : why === 'infect' ? 'died of a festering wound' : why === 'pox' ? 'died of the pox' : why === 'cast' ? 'died cast on its back' : why === 'drowned' ? `${was}lost overboard` : why === 'shark' ? `${was}taken by a shark` : why === 'kraken' ? `${was}taken by the kraken` : why === 'siren' ? `${was}sung away by the sirens` : why === 'left' ? `${was}left on the mountain` : `${was}taken by coyotes`;
+const lostHow = (why, was = '') => why === 'old' ? 'died of old age' : why === 'starved' ? 'starved' : why === 'salt' ? 'wasted away for want of salt' : why === 'thirst' ? 'died of thirst' : why === 'shot' ? 'was shot' : why === 'cold' ? 'froze on the pass' : why === 'cougar' ? `${was}taken up a tree by a cougar` : why === 'falcon' ? `${was}carried off by a falcon` : why === 'snake' ? 'died of a snakebite' : why === 'bled' ? 'bled to death' : why === 'infect' ? 'died of a festering wound' : why === 'pox' ? 'died of the pox' : why === 'cast' ? 'died cast on its back' : why === 'drowned' ? `${was}lost overboard` : why === 'shark' ? `${was}taken by a shark` : why === 'kraken' ? `${was}taken by the kraken` : why === 'siren' ? `${was}sung away by the sirens` : why === 'left' ? `${was}left on the mountain` : `${was}taken by coyotes`;
 
 // ---------------- hat and accessory shapes, built in the sheep's head space (body space for the scarf) ----------------
 const WHITE_TINT = '#ffffff';   // parts in the hat colour are white: the instance (or material) colour shows through
@@ -20452,6 +20487,7 @@ function eulogy(m) {
     : m.why === 'cougar' ? pick([`Taken up a tree in the night.`, `The big cat came, and ${she} was gone.`])
     : m.why === 'falcon' ? pick([`Flew once, and never came down.`, `Carried off into a clear blue sky.`])
     : m.why === 'cast' ? pick([`Rolled over to scratch, and never got up.`, `Too much fleece, and nobody near to flip ${her}.`])
+    : m.why === 'shot' ? pick([`A stray shot. Nobody meant it.`, `The bang still rings in the hills.`])   // GUN
     : m.why === 'cold' ? pick([`The mountain wind found ${her}.`, `Fell asleep in the snow, and never woke.`, `So close to the fire.`])
     : m.why === 'snake' ? pick([`One bite from under a rock.`, `The desert's sting found ${her}.`])
     : m.why === 'bled' ? pick([`Fought to the last drop.`, `The wounds were too deep.`])
@@ -20466,7 +20502,7 @@ function eulogy(m) {
   const garb = m.words && m.words.length ? ` Rest easy in ${her} ${andList(m.words)}.` : '';
   return `${trait} ${how}${garb}`;
 }
-const DAWN_ICON = { sold: '🧶', eaten: '🐺', cougar: '🐆', falcon: '🦅', starved: '🌾', salt: '🧂', thirst: '💧', old: '🕯️', snake: '🐍', bled: '🩸', infect: '🦠', pox: '🤒', cast: '🙃', cold: '❄️', drowned: '🌊', shark: '🦈', kraken: '🐙', siren: '🧜', left: '🏔️' };
+const DAWN_ICON = { shot: '🔫', sold: '🧶', eaten: '🐺', cougar: '🐆', falcon: '🦅', starved: '🌾', salt: '🧂', thirst: '💧', old: '🕯️', snake: '🐍', bled: '🩸', infect: '🦠', pox: '🤒', cast: '🙃', cold: '❄️', drowned: '🌊', shark: '🦈', kraken: '🐙', siren: '🧜', left: '🏔️' };
 // 🕯️ Obituaries: icon, name, bravery (and the day, on the end screen), eulogy
 function obitHTML(dead, day = false) {
   if (!dead.length) return '';
@@ -20704,6 +20740,7 @@ function mournSheep(s, why) {
   if (G.mode !== 'play') return;
   saveFlock(); journeySave();   // JOURNEY SAVE: at once, so a reload can't undo it
   if (why === 'old') hank(null, pick([`Rest easy, ${s.name}. Ye had a grand long life.`, `Auld ${s.name}… went in ${s.ram ? 'his' : 'her'} sleep. A good innings.`, `Ah, ${s.name}. Many a mile ye walked wi' us.`]), { force: true, delay: 1.4 });
+  else if (why === 'shot') hank(null, pick([`Ye've shot ${s.name}! Put it DOWN!`, `${s.name}! What've ye done?`]), { force: true, delay: 1.2 });   // GUN
   else if (living().length > 0) hank('one_more', null, { force: true, delay: 1.4 });
 }
 function freshFlock() {
@@ -23463,7 +23500,7 @@ function catKilled(c, why) {
   if (!ours || G.mode !== 'play') return;
   G.stats.catsLost++;
   catFx('lost', x, z, 1);
-  toast(`${why === 'starved' ? '🐟' : why === 'cougar' ? '🐆' : why === 'falcon' ? '🦅' : '🐺'} 🐱 ${nm} 🕯️`, 'bad');
+  toast(`${why === 'starved' ? '🐟' : why === 'cougar' ? '🐆' : why === 'falcon' ? '🦅' : why === 'shot' ? '🔫' : '🐺'} 🐱 ${nm} 🕯️`, 'bad');
   hank(null, why === 'starved' ? pick([`Puir ${nm}… starved. Fish in the bowl, lads.`, `We've lost ${nm}. Not a scrap to eat, poor beast.`])
     : pick([`They got ${nm}. Poor wee thing.`, `${nm}'s gone. Mind the rest of them.`]), { force: true, delay: 0.8 });
 }
@@ -24244,12 +24281,13 @@ const WARE_KINDS = {   // name: what pops up over it when a dog steps on (more: 
   fold: { icon: '🚧', col: '#b08048', row: 2, name: 'Ram fold', sub: '♈ apart', show: () => VAG.mode === 'land' && !SEA.on },   // RAM FOLDS: by the 📍 pen
   rod: { icon: '🎣', col: '#3f8fb8', row: 2, name: 'Fishing rod', sub: '🐟 → 🥣', show: () => VAG.mode === 'land' && !SEA.on && !ROD.on },   // FISHING: one a journey, at your feet
   bowl: { icon: '🥣', col: '#4a8fd6', row: 2, name: 'Cat bowl', sub: '🐟 → 🐱', show: () => VAG.mode === 'land' && !SEA.on && !BOWL.on },   // ...by the 📍 pen
+  ammo: { icon: '🔫', col: '#8a3a2a', row: 2, name: 'Rounds', sub: '×3', show: () => gunBoxStock() },   // GUN: one box a pitch, on land
 };
 // his one "stall": where his mats are laid (x, z: his spot behind them; f: toward the camera; r: its right), the pen picked on 📍
 const VSTALL = { i: 0, market: true, x: 0, z: 0, s: 0, fx: Math.SQRT1_2, fz: Math.SQRT1_2, rx: Math.SQRT1_2, rz: -Math.SQRT1_2, yaw: Math.PI / 4, sel: 0, pick: -1, waveAt: -9, noAt: -9, wares: [] };
 const MARKET = VSTALL;   // (the old name)
 const ALL_WARES = VSTALL.wares;   // w.i / w.gi: its place
-['pen', 'clippers', 'water', 'food', 'salt', ...VET_KINDS, 'ram', 'sell', 'fold', 'rod', 'bowl'].forEach((id, i) => { const w = { id, row: 0, ...WARE_KINDS[id], stall: VSTALL, i, gi: i }; w.art = EMOJI_ART[w.icon.replace('️', '')]; ALL_WARES.push(w); });
+['pen', 'clippers', 'water', 'food', 'salt', ...VET_KINDS, 'ram', 'sell', 'fold', 'rod', 'bowl', 'ammo'].forEach((id, i) => { const w = { id, row: 0, ...WARE_KINDS[id], stall: VSTALL, i, gi: i }; w.art = EMOJI_ART[w.icon.replace('️', '')]; ALL_WARES.push(w); });
 for (const w of ALL_WARES) { const row = ALL_WARES.filter(o => o.row === w.row); w.ri = row.indexOf(w); w.rn = row.length; }   // its place in its row
 const WARES = ALL_WARES;
 const VENDOR = { hello: false, met: false, bought: {} };
@@ -24307,6 +24345,8 @@ const vagMatR = () => T.vendor.matR * T.vag.mat / 2.5;   // a dog this near a ma
       P(CYL(0.07, 0.07, 0.04, 10), '#c8ccd4', { r: [Math.PI / 2, 0, 0], p: [-0.42, 0.33, back + 0.27] }), P(SPH(8), '#e8473f', { s: [0.07, 0.07, 0.07], p: [0.56, 0.95, back + 0.2] }), P(SPH(8), '#f8f4ec', { s: [0.07, 0.04, 0.07], p: [0.56, 0.9, back + 0.2] })),
     bowl: () => merge(P(new THREE.LatheGeometry([[0, 0], [0.24, 0], [0.29, 0.02], [0.36, 0.15], [0.38, 0.17], [0.35, 0.17], [0.28, 0.06], [0, 0.06]].map(([x, y]) => new THREE.Vector2(x, y)), 14), '#f4efe6', { p: [0, 0, back] }),   // ...a cat bowl, a fish in it
       P(new THREE.TorusGeometry(0.37, 0.018, 5, 14), '#4a8fd6', { r: [Math.PI / 2, 0, 0], p: [0, 0.165, back] }), P(SPH(8), '#9fb8c8', { s: [0.07, 0.09, 0.22], r: [0.5, 0.6, 0], p: [0, 0.2, back] }), P(CONE(0.08, 0.12, 4), '#86a2b4', { s: [0.3, 1, 1], r: [-1.1, 0.6, 0], p: [0.1, 0.36, back - 0.12] })),
+    ammo: () => merge(P(BOX(0.6, 0.26, 0.4), '#6e4a2a', { p: [0, 0.13, back] }), P(BOX(0.62, 0.04, 0.42), '#8a5a32', { p: [0, 0.27, back] }),   // GUN: a box of rounds, brass up
+      ...[-0.18, -0.06, 0.06, 0.18].flatMap(x => [P(CYL(0.035, 0.035, 0.2, 8), '#d8a840', { p: [x, 0.38, back + 0.04] }), P(CONE(0.035, 0.08, 8), '#b87333', { p: [x, 0.52, back + 0.04] })])),
   };
   for (const k in GEOS) GEOS[k].translate(0, 0, -back);   // each on its own pivot (w.ware: it bounces when a dog steps on)
   const make = w => {
@@ -24359,6 +24399,7 @@ function buyWare(w, d = null) {
   else if (w.id === 'fold') { if (!foldSell(pen)) kind = 'full'; }   // RAM FOLDS: by the 📍 pen
   else if (w.id === 'rod') { if (ROD.on) kind = 'full'; else rodSell(w, d); }   // FISHING: at the dog's feet
   else if (w.id === 'bowl') { if (BOWL.on || !bowlSet(pen)) kind = 'full'; }   // ...by the 📍 pen's gate
+  else if (w.id === 'ammo') { if (!gunSell(w, d)) kind = 'full'; }   // GUN: in the rifle
   else if (vet) giveHank({ [w.id]: V[w.id].n || 1 }, d);   // (🧪: n doses)
   if (kind === 'buy' || kind === 'add') { if (price) G.wool = wool - price; VENDOR.bought[w.id] = (VENDOR.bought[w.id] || 0) + 1; }
   vendorFx(w.gi, kind, price, st.sel, KIT[w.id] ? kitN(pens[st.sel] || postPen, w.id) : 0);
@@ -24471,7 +24512,7 @@ const VAG = {
 };
 const vagY = (x, z) => Math.max(groundY(x, z), WATER_Y - 1.05);   // (wading the river, like Hank)
 const vagHere = () => VAG.st !== 'away' && VAG.st !== 'off';   // out on the land (or at sea), not gone
-const vagReach = () => VAG.mode !== 'sea' || !!VAG.sea && VAG.sea.ph === 'ashore' && SEA.docked && SEA.berth === VAG.sea.i;   // SAILING: where the dogs can get at him (ashore where she lies)
+const vagReach = () => VAG.st !== 'dead' && VAG.mode !== 'sea' || !!VAG.sea && VAG.sea.ph === 'ashore' && SEA.docked && SEA.berth === VAG.sea.i;   // SAILING: where the dogs can get at him (ashore where she lies)
 const vagFree = () => G.mode === 'play' && vagHere() && VAG.mode !== 'away' && VAG.st !== 'leave' && VAG.st !== 'sleep' && !VAG.heldBy && vagReach();   // free to play (a tug, fetch)
 // ---- where he goes: his pitches (own rng, a new seed each journey)
 const vagPitchOK = (x, z) => sdfAt(x, z) > 3 && !wetAt(x, z) && !inRiver(x, z) && CAMPS.every(c => Math.hypot(x - c.x, z - c.z) > c.R + 14) && DENS.every(d => Math.hypot(x - d.x, z - d.z) > 16)
@@ -24831,6 +24872,7 @@ function vagMove(tx, tz, spd, dt) {   // -> how far off it is
 function updateVag(dt, dtH) {
   const v = VAG, V = T.vag;
   if (v.mode === 'sea') { if (v.seaStep) v.seaStep(dt, dtH); return; }   // SAILING (Phase 2)
+  if (v.st === 'dead') { v.vx = v.vz = 0; v.y = vagY(v.x, v.z); return; }   // GUN: shot dead (reviveShot)
   if (v.st === 'off' || !(T.vag.on || G.tut)) return;   // (TUTORIAL: on for its WOOL lesson, ?sim too)
   v.annoy = Math.max(0, v.annoy - V.decay * dtH);
   if (v.st === 'away') { if (absHour() >= v.backAt) vagBack(); return; }
@@ -24950,7 +24992,7 @@ function vagSite(i, R) {
 }
 // seaStart: the voyage begins (or a dev start somewhere along it): he's out in Cold Harbour's bay, ashore where she lies, or out sailing by her; past his half: gone
 function vagSeaStart() {
-  const v = VAG, S = SEA, K = T.vag.sea; if (!T.vag.on || NET.role === 'guest') return;
+  const v = VAG, S = SEA, K = T.vag.sea; if (!T.vag.on || NET.role === 'guest' || v.st === 'dead') return;   // (GUN: shot dead: he stays)
   vagUnhold(); v.out = false;
   const R = mulberry32((v.seed ^ 0x2545f491) >>> 0), sites = [];
   for (let i = 0; i <= K.legs; i++) sites.push(i ? vagSite(i, R) : null);   // (Cold Harbour: none, he's out in the bay)
@@ -25743,9 +25785,9 @@ function llamaKilled(L, why) {
   if (L.grabbed) { if (L.grabbed.prey === L) L.grabbed.prey = null; L.grabbed = null; }
   burst(L.x, (L.y ?? groundY(L.x, L.z)) + 0.6, L.z, 18, LLAMA_COATS[L.coat % LLAMA_COATS.length][0], { speed: 2.6, up: 3 });
   if (!L.tame) { llamaRemove(L); return; }   // a wild one: none of ours (no candle, no toast, no Hank)
-  floatText('🕯️', L.x, (L.y ?? 0) + 1.6, L.z, '#fff4c8', 1.4); toast(`${why === 'cougar' ? '🐆' : why === 'cold' ? '❄️' : '🐺'} 🦙 🕯️`, 'bad'); Sound.sad();
+  floatText('🕯️', L.x, (L.y ?? 0) + 1.6, L.z, '#fff4c8', 1.4); toast(`${why === 'cougar' ? '🐆' : why === 'cold' ? '❄️' : why === 'shot' ? '🔫' : '🐺'} 🦙 🕯️`, 'bad'); Sound.sad();
   if (L.grown) G.stats.llamasLost++; else G.stats.criasLost++;
-  if (hankSees(L.x, L.z)) hank(null, why === 'cold' ? pick(["Ach, the poor llama. Frozen stiff.", "We've lost a llama to the cold..."]) : pick(["Ach, the wee cria... no.", "Not the cria! Poor wee thing."]), { force: true, delay: 0.6 });
+  if (why !== 'shot' && hankSees(L.x, L.z)) hank(null, why === 'cold' ? pick(["Ach, the poor llama. Frozen stiff.", "We've lost a llama to the cold..."]) : pick(["Ach, the wee cria... no.", "Not the cria! Poor wee thing."]), { force: true, delay: 0.6 });
   llamaRemove(L);
 }
 // a herd found: the first dog within findR of one of its own. A fanfare over them (the journey's first: a banner, Hank's word, the hint)
@@ -28122,6 +28164,500 @@ function devFish() {
 }
 expose(() => ({ ROD, BOWL, FISH, FISH_KINDS, fishHelp, bowlTake, bowlSet, bowlSpot, bowlStep, bowlTip, rodGrip, rodPick, rodLetGo, rodPress, rodSell, rodToCamp, rodTip, castAim, castGo,
   fishWater, fishWaterY, fishPick, fishWait, fishBeatOff, fishHook, fishHeave, fishLost, fishLand, fishBag, fishCome, updateFishing, resetFishing, fishBank, devFish, fishFx, FD }));   // FISHING
+
+// =====================================================================
+// GUN (T.gun; on: off in ?sim) — Hank's rifle 🔫, slung on his back (GUN.hank). A pounce (or a bonk) into his back knocks it off
+// (gunBonked); a dog picks it up (holdKind 'gun', as the rod: carried, let go, tossed, lying about; left far behind: back on Hank).
+// Ⓑ fires. No rounds: a click (the first: Hank's line). Rounds: dug up (gunDig), bought (the vagabond's 🔫 mat: one box a pitch, dear).
+// A shot: along its nose, onto the best thing alive in a cone (gunAim), a spread that grows with range, stopped by rock (gunTrace). Where
+// it hits (gunZone): the head or heart kills; else hp off (T.gun.dmg ÷ T.gun.hp[kind]). Anything alive: the flock, dogs, Hank, the
+// vagabond, coyotes, cougars, falcons, ducks, cats, mice, llamas, wild rams, snakes, the yeti. Dead stays dead (shot coyotes, cougars,
+// falcons: a body, BODIES); reviveShot(e): the hook for bringing one back. Host simulates (updateGun); guests draw (NET_TYPES.gun, gunFx).
+// Meshes made on first use; the shots' dice are its own (gunRng).
+// =====================================================================
+// the rifle: on Hank's back (hank), else where it lies (x, z: its middle; h: up off the ground) or in whose jaws (by); ammo: rounds in it;
+// stowed (at sea, off the deck: Hank's); cd: s till it fires again; boxAt: the vagabond's pitch a box was bought at (one a pitch)
+const GUN = { isGun: true, hank: true, x: 0, z: 0, h: 0, yaw: 0, vx: 0, vz: 0, vy: 0, spin: 0, by: null, ammo: 0, stow: false, cd: 0, fetchT: 0, boxAt: -1, said: {}, n: 0 };
+const BODIES = [];   // shot coyotes, cougars, falcons, where they fell: { kind, x, z, yaw, a (alpha) }
+let gunRng = mulberry32(7919);
+const GUN_ZONES = ['graze', 'leg', 'body', 'heart', 'head'];
+const gunOn = () => T.gun.on;
+// SHARED HOOK: one shot dead, back (for later): a dog, Hank, the vagabond
+function reviveShot(e) {
+  if (G.dogs.includes(e)) { if (!e.dead) return false; e.dead = false; reviveDog(e); return true; }
+  if (e === HANK) { if (!HANK.dead) return false; HANK.dead = false; HANK.gunHp = 1; return true; }
+  if (e === VAG) { if (VAG.st !== 'dead') return false; VAG.st = 'pitch'; VAG.gunHp = 1; return true; }
+  return false;
+}
+
+// ---------------- the rifle: on his back, knocked off, picked up, carried, let go, lying about ----------------
+// a pounce (or a bonk) into Hank from behind (dx, dz: the way it hit him): off his back it flies
+function gunBonked(dx, dz) {
+  const hk = HANK, R = GUN; if (!gunOn() || !R.hank || hk.dead || G.mode !== 'play' || G.tut) return false;   // (TUTORIAL: not in the practice)
+  const l = Math.hypot(dx, dz); if (l < 1e-4) return false;
+  if ((dx * Math.sin(hk.yaw) + dz * Math.cos(hk.yaw)) / l < Math.cos(T.gun.back)) return false;   // (into his back: the way he faces)
+  gunOffHank(1);
+  if (!R.said.drop) { R.said.drop = true; hint('gun'); }
+  hank(null, pick(['Oi! Me rifle!', 'Hands off me rifle!', 'Give that back!']), { force: true, delay: 1.1 });
+  return true;
+}
+function gunOffHank(push) {
+  const hk = HANK, R = GUN, bx = -Math.sin(hk.yaw), bz = -Math.cos(hk.yaw);
+  Object.assign(R, { hank: false, by: null, stow: false, x: hk.x + bx * 0.7, z: hk.z + bz * 0.7, h: 1.3, yaw: hk.yaw + Math.PI / 2,
+    vx: bx * 2.2 * push + hk.vx * 0.3, vz: bz * 2.2 * push + hk.vz * 0.3, vy: 2.5 * push, spin: 7 });
+  gunFx('drop', R.x, R.z);
+}
+// tryGrab: the rifle lying (or low flying) in reach of its mouth → { dd } or null
+function gunGrip(d, mx, mz, best) {
+  const R = GUN; if (!gunOn() || R.hank || R.by || R.stow || R.h > 1.2 || Math.abs(R.x - mx) > 3 || Math.abs(R.z - mz) > 3) return null;
+  const L = T.gun.len / 2, ax = Math.sin(R.yaw) * L, az = Math.cos(R.yaw) * L, dd = distSeg(mx, mz, { ax: R.x - ax, az: R.z - az, bx: R.x + ax, bz: R.z + az }).d - 0.15;
+  return dd < best && !fenceBetween(d.x, d.z, R.x, R.z) ? { dd } : null;
+}
+function gunPick(R, d) {
+  R.by = d; gunHold(R, d); gunFx('pick', R.x, R.z, R.ammo, d);
+  if (!R.said.pick) { R.said.pick = true; hint('gun'); }
+}
+function gunHold(R, d) { const m = 0.95; R.x = d.x + Math.sin(d.yaw) * m; R.z = d.z + Math.cos(d.yaw) * m; R.yaw = d.yaw; R.h = 0; R.vx = R.vz = R.vy = R.spin = 0; }
+// let go: dropped at its nose; on the run, tossed
+function gunLetGo(R, d, toss) {
+  R.by = null; R.h = T.rope.mouthY - 0.2;
+  const K = T.gun.toss, fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
+  if (!(toss && Math.hypot(d.vx, d.vz) > T.fling.minSpeed && G.mode === 'play')) { R.vx = d.vx * 0.3; R.vz = d.vz * 0.3; R.vy = 0; R.spin = 0; return; }
+  R.vx = d.vx * K.mul + fx * K.add; R.vz = d.vz * K.mul + fz * K.add; R.vy = K.up; R.spin = rnd(5, 9) * (Math.random() < 0.5 ? -1 : 1);
+  gunFx('toss', R.x, R.z);
+}
+// lying, flying, bouncing, sliding to a stop (as the rod); out of rock and deep water. At sea off the deck: stowed (Hank's)
+function gunLie(R, dt) {
+  if (SEA_AWAY && !R.stow && !onDeck(R.x, R.z, 0.2)) R.stow = true;
+  if (R.stow) return;
+  const moving = R.h > 0 || R.vy > 0 || Math.abs(R.vx) + Math.abs(R.vz) > 0.02;
+  if (moving) {
+    if (R.h > 0 || R.vy > 0) { R.vy -= T.airGrav * dt; R.h += R.vy * dt; R.yaw += R.spin * dt; }
+    R.x += R.vx * dt; R.z += R.vz * dt;
+    if (R.h <= 0) {
+      R.h = 0;
+      if (R.vy < -2.5) { R.vy = -R.vy * 0.3; R.vx *= 0.6; R.vz *= 0.6; R.spin *= 0.5; gunFx('clack', R.x, R.z); }
+      else { R.vy = 0; R.spin = 0; const sp = Math.hypot(R.vx, R.vz), q = sp > 10 * dt ? (sp - 10 * dt) / sp : 0; R.vx *= q; R.vz *= q; }
+    }
+  }
+  if (R.h < 1.5 && (moving || overWater(R.x, R.z))) { const sd = sdfAt(R.x, R.z), r = 0.3; if (sd < r) { const g = sdfGrad(R.x, R.z), vn = R.vx * g.x + R.vz * g.z; R.x += g.x * (r - sd); R.z += g.z * (r - sd); if (vn < 0) { R.vx -= 1.4 * vn * g.x; R.vz -= 1.4 * vn * g.z; } } }
+}
+// left far behind (nobody by it, out of sight), Hank alive: back on his back. Stowed at sea: his too
+function gunFetch(R) {
+  if (HANK.dead) return;
+  if (!R.stow) { const fc = flockCenter(); if (!fc.n || Math.hypot(R.x - fc.x, R.z - fc.z) < T.gun.left || G.dogs.some(d => Math.hypot(d.x - R.x, d.z - R.z) < 40) || onScreen(R.x, groundY(R.x, R.z) + 0.5, R.z, 0.2)) return; }
+  Object.assign(R, { hank: true, stow: false, by: null, h: 0, vx: 0, vz: 0, vy: 0, spin: 0 });
+}
+function gunStep(R, dt) {
+  R.cd = Math.max(0, R.cd - dt);
+  if (R.hank) { if (HANK.dead) gunOffHank(0); return; }
+  const d = R.by;
+  if (d && (d.holding !== R || !G.dogs.includes(d))) R.by = null;
+  if (!R.by) { gunLie(R, dt); if ((R.fetchT -= dt) <= 0) { R.fetchT = 2; gunFetch(R); } return; }
+  gunHold(R, R.by);
+}
+
+// ---------------- Ⓑ: a shot (or a click) ----------------
+function gunPress(R, d) {
+  if (R.by !== d || G.mode !== 'play' || R.cd > 0) return;
+  R.cd = T.gun.cd;
+  if (R.ammo <= 0) {   // blanks: a click (the first time, Hank has a word)
+    gunFx('dry', d.x, d.z, 0, d);
+    if (!R.said.dry && !HANK.dead && hank(null, "Good luck shooter, she's bone dry.", { force: true })) R.said.dry = true;
+    return;
+  }
+  R.ammo--; gunShoot(d);
+}
+// what's alive and in the way: { e, kind, x, z, yaw, len (m nose to tail; 0: stood up), r, up (a man, the yeti: head to boots) }
+function gunTargets(d) {
+  const L = [], away = SEA_AWAY, add = (e, kind, len, r, up = false, yaw = e.yaw || 0) => L.push({ e, kind, x: e.x, z: e.z, yaw, len, r, up });
+  for (const s of G.sheep) { if (s.dead || s.sold) continue; const k = (s.scale || 1) * (s.lamb ? 0.65 : 1); add(s, 'sheep', 1.15 * k, 0.42 * k); }
+  for (const o of G.dogs) if (o !== d && !o.dead) add(o, 'dog', 0.95, 0.32);
+  if (!HANK.dead) add(HANK, 'hank', 0, 0.5, true);
+  for (const L2 of LLAMAS) { const k = llamaSize(L2); add(L2, 'llama', 1.3 * k, 0.42 * k); }
+  for (const c of CATS) if (!c.gone) add(c, 'cat', 0.5, 0.17);
+  if (away) return L;
+  if (VAG.mode === 'land' && vagHere() && VAG.st !== 'dead' && !SEA.on) add(VAG, 'vag', 0, 0.5, true);
+  for (const c of G.coyotes) if (!c.gone && c.state !== 'burrow') add(c, 'coyote', 1.15, 0.33);
+  for (const k of COUGARS) if (!k.dead && cougarAbroad(k) && k.state !== 'up' && k.state !== 'down') add(k, 'cougar', 1.6, 0.4);
+  for (const F of FALCONS) if (!F.dead && F.state !== 'away' && F.y - groundY(F.x, F.z) < T.gun.high) add(F, 'falcon', 0.6, 0.35);
+  for (const e of HERDS) if (e.kind === 'duck' && !e.gone && !e.trial) add(e, 'duck', 0.45, 0.17);
+  for (const m of MICE) if (!m.gone && m.state !== 'hide') add(m, 'mouse', 0.16, 0.07);
+  for (const W of WILDS) if (!W.off) add(W, 'wild', 1.35, 0.5);
+  for (const n of SNAKES) if (!n.dead && n.k > 0.2) add(n, 'snake', 0, 0.22);
+  const Y = YETI; if (Y.on && yetiOK() && Y.state !== 'dead' && Y.state !== 'crushed') add(Y, 'yeti', 0, 1.3, true);
+  return L;
+}
+// where it's pointed: the best target in a cone along its nose (straight ahead first, then the nearer) → { yaw, t, dist }
+function gunAim(d, list = gunTargets(d)) {
+  const K = T.gun; let best = null, bs = 1e9, bd = K.range;
+  for (const t of list) {
+    const dx = t.x - d.x, dz = t.z - d.z, dist = Math.hypot(dx, dz); if (dist > K.range || dist < 0.3) continue;
+    const off = Math.abs(wrapA(Math.atan2(dx, dz) - d.yaw)), cone = K.aim + Math.atan2(t.r + t.len * 0.3, dist); if (off > cone) continue;
+    const sc = off / cone * 0.7 + dist / K.range * 0.3; if (sc < bs) { bs = sc; best = t; bd = dist; }
+  }
+  return { yaw: best ? Math.atan2(best.x - d.x, best.z - d.z) : d.yaw, t: best, dist: bd };
+}
+// the muzzle: out past its nose
+const gunMuzzle = d => ({ x: d.x + Math.sin(d.yaw) * 1.45, z: d.z + Math.cos(d.yaw) * 1.45 });
+// along the ray from (ox, oz): the first target it enters → { t, s (m out), x, z, u (0 tail…1 nose), lat (−1…1 across) }, or { s, x, z, wall } (rock), or null
+function gunTrace(ox, oz, ux, uz, list) {
+  const K = T.gun; let hit = null;
+  for (const t of list) {
+    const px = t.x - ox, pz = t.z - oz, s = px * ux + pz * uz, h = t.len / 2;
+    if (s < -h - t.r || s > K.range + h + t.r || (hit && s - h - t.r > hit.s)) continue;
+    if (Math.abs(px * uz - pz * ux) > h + t.r) continue;
+    const ax = t.x - Math.sin(t.yaw) * h, az = t.z - Math.cos(t.yaw) * h, bx = t.x + Math.sin(t.yaw) * h, bz = t.z + Math.cos(t.yaw) * h, seg = { ax, az, bx, bz };
+    for (let q = Math.max(0, s - h - t.r - 0.05), e = s + h + t.r; q <= e; q += 0.04) {
+      const x = ox + ux * q, z = oz + uz * q, g = h > 0 ? distSeg(x, z, seg) : { d: Math.hypot(x - t.x, z - t.z), t: 0.5 };
+      if (g.d > t.r) continue;
+      if (!hit || q < hit.s) hit = { t, s: q, x, z, u: g.t, lat: clamp((px * uz - pz * ux) / Math.max(0.05, t.r), -1, 1) };
+      break;
+    }
+  }
+  const far = hit ? hit.s : K.range;
+  if (!SEA_AWAY) for (let q = 0.5; q < far; q += 0.25) {   // rock in the way
+    const x = ox + ux * q, z = oz + uz * q;
+    if (swimSdfAt(x, z) < -0.2) return { s: q, x, z, wall: true };
+  }
+  return hit;
+}
+// where on it: a man (up): v up his body (−1 boots…1 hat), lat across him; four legs: u along it (0 tail…1 nose), v (−1 under…1 over its back)
+function gunZone(t, u, v, lat) {
+  if (t.up) return v > 0.62 ? 'head' : v > 0.05 && Math.abs(lat) < 0.45 ? 'heart' : v < -0.42 ? 'leg' : 'body';
+  if (t.len < 0.7 || t.r < 0.2) return u > 0.78 && v > -0.3 ? 'head' : v < -0.65 || v > 0.75 ? 'graze' : 'body';   // (a small thing: no legs to speak of)
+  if (v > 0.72) return u > 0.7 ? 'head' : 'graze';
+  if (v < -0.55) return 'leg';
+  return u > 0.82 ? 'head' : u > 0.5 && v < 0.3 ? 'heart' : 'body';
+}
+function gunShoot(d) {
+  const K = T.gun, R = gunRng, list = gunTargets(d), A = gunAim(d, list);
+  const sp = lerp(K.spread[0], K.spread[1], clamp(A.dist / K.range, 0, 1)), yaw = A.yaw + (R() * 2 - 1) * sp * 0.5, ux = Math.sin(yaw), uz = Math.cos(yaw);
+  const o = gunMuzzle(d), hit = gunTrace(o.x, o.z, ux, uz, list), s = hit ? hit.s : K.range, ex = o.x + ux * s, ez = o.z + uz * s;
+  d.x -= ux * K.kick; d.z -= uz * K.kick;   // the kick (a shove back, not a run: it keeps its aim)
+  G.stats.shots = (G.stats.shots || 0) + 1;
+  gunFx('bang', o.x, o.z, yaw, d, ex, ez);
+  gunScare(o.x, o.z, d);
+  if (!hit) return null;
+  if (hit.wall) { gunFx('rico', ex, ez); return 'wall'; }
+  const t = hit.t, v = clamp((R() * 2 - 1) * (t.up ? 0.85 : 0.55 + sp), -1, 1), zone = gunZone(t, hit.u, v, hit.lat);
+  gunHit(t, zone, d, ux, uz, hit);
+  return zone;
+}
+// the bang: sheep and ducks near it start, coyotes take fright
+function gunScare(x, z, d) {
+  const r = T.gun.scare;
+  for (const s of G.sheep) { if (s.dead) continue; const dx = s.x - x, dz = s.z - z, l = Math.hypot(dx, dz); if (l < r && l > 1e-3) startleSheep(s, dx / l, dz / l, 0.7 * (1 - l / r) + 0.2); }
+  for (const c of G.coyotes) if (!c.gone && Math.hypot(c.x - x, c.z - z) < r) scareCoyote(c, 0.35, d);
+  for (const e of HERDS) if (e.kind === 'duck' && !e.trial && !e.gone && Math.hypot(e.x - x, e.z - z) < r * 0.7) herdFly(e, e.x - x, e.z - z);
+}
+// a hit (zone) on t: the head or heart kills; else hp off (by kind); dead: done for (its own way), hurt: its own way
+function gunHit(t, zone, d, ux, uz, hit) {
+  const K = T.gun, e = t.e, kind = t.kind, crit = zone === 'head' || zone === 'heart', zi = GUN_ZONES.indexOf(zone);
+  const y = (kind === 'hank' || kind === 'vag' ? hankY(e.x, e.z) + 1.2 : kind === 'yeti' ? e.y + 3 : groundY(e.x, e.z) + (t.r > 0.25 ? 0.6 : 0.2)) + (t.up ? 0 : 0);
+  gunFx('hit', hit.x, hit.z, zi, d, y, crit ? 1 : 0);
+  let dead = crit;
+  if (kind === 'dog') { hurtDog(e, crit ? 2 : K.dmg[zone] / K.hp.dog); dead = crit || e.hp <= 0; }
+  else if (kind === 'yeti') { gunYeti(e, crit, zone); return; }
+  else if (!crit) { e.gunHp = (e.gunHp ?? 1) - K.dmg[zone] / (K.hp[kind] || 1); dead = e.gunHp <= 0; }
+  if (dead) gunKill(t, d, ux, uz); else gunHurt(t, zone, d, ux, uz);
+}
+function gunKill(t, d, ux, uz) {
+  const e = t.e, li = ecoLeg(e.x, e.z);
+  switch (t.kind) {
+    case 'sheep': if (e.heldBy) releaseHold(e.heldBy, false); killSheep(e, 'shot'); break;
+    case 'dog': gunDogDie(e); break;
+    case 'hank': gunHankDie(); break;
+    case 'vag': gunVagDie(); break;
+    case 'coyote': gunCoyDie(e, ux, uz); ecoAdd('coy', -1, li); break;
+    case 'cougar': gunCougarDie(e); ecoAdd('cougar', -1, li); break;
+    case 'falcon': gunFalconDie(e); break;
+    case 'duck': duckDie(e, 'shot'); ecoAdd('ducks', -1, li); break;
+    case 'cat': if (!e.owned) ecoAdd('cats', -1, li); catKilled(e, 'shot'); break;
+    case 'mouse': mouseRemove(e); ecoAdd('mice', -1, li); break;
+    case 'llama': llamaKilled(e, 'shot'); break;
+    case 'wild': burst(e.x, e.y + 0.7, e.z, 16, '#8a6a4a', { speed: 2.4, up: 3 }); wildRemove(e); break;
+    case 'snake': Object.assign(e, { dead: true, state: 'hide', k: 0, ft: 0, tgt: null, at: 1e12 }); break;
+  }
+  if (t.kind !== 'sheep' && t.kind !== 'dog') gunFx('dead', e.x, e.z, 0, d);
+}
+function gunHurt(t, zone, d, ux, uz) {
+  const e = t.e, K = T.gun;
+  switch (t.kind) {
+    case 'sheep': {   // it bleeds (Hank's 🩹, VET), and runs
+      const h = K.bleed[zone === 'leg' ? 1 : zone === 'graze' ? 2 : 0];
+      e.bleedRate = Math.max(e.bleedRate || 0, 1 / h); e.bleed = Math.max(e.bleed || 0, 0.05); e.ail = ailBits(e); vetNotice(e, 'bandage');
+      startleSheep(e, ux, uz, 1); break;
+    }
+    case 'dog': e.stunT = Math.max(e.stunT, 0.4); Sound.yelp(panOf(e.x, e.z)); break;
+    case 'hank': HANK.stumble = 0.8; if (HANK.asleep) { HANK.asleep = false; HANK.upT = G.time; } hank(null, zone === 'leg' ? 'ME LEG!' : pick(["I'm hit! Put that DOWN!", 'ARGH! Ye daft dog!', "That's ME ye're shootin'!"]), { force: true }); break;
+    case 'vag': vagGrief(); vagAnnoy(T.vag.leave); vagLeave(); break;
+    case 'coyote': hitCoyote(e, 1.2, ux * 5, uz * 5, d, 'YIP!'); break;
+    case 'cougar': if (e.state === 'maul') endMaul(e, 'done', d); else if (e.prey) cougarDrop(e, true); else cougarSpooked(e, 1); break;
+    case 'falcon': if (e.prey || e.dog) falconDrop(e, true); else falconGo(e); break;
+    case 'duck': herdFly(e, ux, uz); break;
+    case 'cat': catRun(e, d); break;
+    default: break;
+  }
+}
+// THE YETI: a head or heart shot, one of his hearts (as a burning sheep: T.yeti.hurt s apart); the rest add up to one; else he scoffs
+function gunYeti(Y, crit, zone) {
+  if (!crit) { Y.gunHp = (Y.gunHp ?? 1) - T.gun.dmg[zone] / T.gun.hp.yeti; if (Y.gunHp > 0) { yetiFx('scoff'); return; } Y.gunHp = 1; }
+  if (Y.hurtT > 0) { yetiFx('scoff'); return; }
+  Y.hp = Math.max(0, Y.hp - 1); Y.hurtT = T.yeti.hurt; Y.state = 'idle'; Y.t = 0; G.stats.yetiHits = (G.stats.yetiHits || 0) + 1;
+  yetiHitFx(Y);
+  if (Y.hp <= 0) yetiBeaten('shot');
+}
+// a dog shot dead: out for good (d.dead, d.ko: Hank won't come, it won't come round) till reviveShot
+function gunDogDie(o) {
+  if (o.dead) return;
+  if (o.maul) endMaul(o.maul, 'done');
+  if (o.holding) releaseHold(o, false); if (bucketOf(o)) dropBucket(o);
+  if (o.heldBy) releaseHold(o.heldBy, false);
+  Object.assign(o, { dead: true, ko: true, koAt: G.time, hp: 0, pounceT: 0, hopT: 0 }); o.stunT = Math.max(o.stunT, 0.5);
+  if (HANK.rescue && HANK.rescue.d === o) rescueStop();
+  koFx(o);
+  if (o.air && o.air.swim) dogDrown(o);
+  const nm = o.player && o.player.name || '🐕';
+  toast(`🔫 ${nm} 🕯️`, 'bad'); Sound.sad();
+  if (hankSees(o.x, o.z)) hank(null, pick([`No! Not ${nm}!`, `${nm}... ye've shot ${nm}.`]), { force: true, delay: 0.8 });
+}
+function gunHankDie() {
+  const hk = HANK; if (hk.dead) return;
+  if (GUN.hank) gunOffHank(0.6);
+  if (hk.rescue) rescueStop(); careStop(); if (hk.job) shearStop();
+  if (hk.rope) { const R = hk.rope; if (R.tug) tugEnd(R, 0); hk.rope = null; hk.ropeI = -1; }
+  Object.assign(hk, { dead: true, asleep: false, climb: null, cross: null, round: null, air: null, slide: null, lighting: false, tending: false, digging: false, building: false, shearing: false,
+    cpr: false, swim: false, changeT: 0, ropeWant: null, goal: null, vx: 0, vz: 0, stumble: 0, sayT: 0, talkT: 0 });
+  hk.pending.length = 0;
+  toast('🔫 Hank 🕯️', 'bad'); Sound.sad();
+}
+function gunVagDie() {
+  const v = VAG; if (v.st === 'dead') return;
+  if (v.out) vagPack(); vagUnhold();
+  Object.assign(v, { st: 'dead', vx: 0, vz: 0, stumble: 0, sayT: 0, goTo: null, leaveTo: null });
+  toast('🔫 🎒 🕯️', 'bad'); Sound.sad();
+  if (hankSees(v.x, v.z)) hank(null, pick(["Ye've shot the trader! Who'll sell us troughs now?", "The vagabond! Dead! What've ye done?"]), { force: true, delay: 1 });
+}
+function gunCoyDie(c, ux, uz) {
+  if (c.prey) dropPrey(c, true);
+  if (c.heldBy) releaseHold(c.heldBy, false);
+  c.air = null; c.gone = true;
+  const D = c.den; if (D) { D.coyotes = D.coyotes.filter(o => o !== c); D.count = Math.max(0, D.count - 1); if (D.pack.leader === c) D.pack.leader = D.coyotes[0] || null; }
+  const p = c.pack; if (p) { p.members = p.members.filter(o => o !== c); if (p.carrier === c) p.carrier = null; if (p.leader === c) p.leader = p.members[0] || null; if (c.alpha && p.phase !== 'retreat' && p.phase !== 'den') setPhase(p, 'retreat'); }
+  gunBody('coyote', c.x, c.z, Math.atan2(ux, uz) + Math.PI / 2, c.alpha);
+}
+function gunCougarDie(k) {
+  if (k.state === 'maul') endMaul(k, 'done');
+  if (k.prey) cougarLetGo(k, true);
+  if (k.heldBy) releaseHold(k.heldBy, false);
+  gunBody('cougar', k.x, k.z, k.yaw, false);
+  Object.assign(k, { dead: true, state: 'away', hunts: false, target: null, air: null, h: 0 });
+}
+function gunFalconDie(F) {
+  if (F.prey || F.dog) falconDrop(F, true);
+  gunBody('falcon', F.x, F.z, F.yaw, false);
+  ecoAdd('falcon', -1, ecoLeg(F.x, F.z));
+  if (F.boss && !CANYON.boss.beaten) bossBeaten(F);
+  if (F === FALCON) { F.state = 'away'; G.falconIn = rnd(T.falcon.every[0], T.falcon.every[1]); return; }   // (the wild one: another comes, in time)
+  Object.assign(F, { dead: true, state: 'away', target: null });
+}
+function gunBody(kind, x, z, yaw, a) {
+  BODIES.push({ kind, x, z, yaw, a: !!a });
+  while (BODIES.length > T.gun.bodies) { const b = BODIES.shift(); if (b.m) b.m.root.parent?.remove(b.m.root); }
+}
+
+// ---------------- rounds: dug up, bought ----------------
+// DIG SPOTS: now and then a few rounds in the hole (its own dice) → true: that's what was in it
+function gunDig(sp, d) {
+  const K = T.gun; if (!gunOn() || GUN.ammo >= K.max || gunRng() > K.dig.p) return false;
+  const n = Math.min(K.max - GUN.ammo, K.dig.n[0] + Math.floor(gunRng() * (K.dig.n[1] - K.dig.n[0] + 1))); GUN.ammo += n;
+  gunFx('rounds', sp.x, sp.z, n, d);
+  return true;
+}
+// VAGABOND: a box of rounds: one a pitch, on land, while there's room in it → false: none
+const gunBoxStock = () => gunOn() && VAG.mode === 'land' && !SEA.on && GUN.boxAt !== VAG.pi && GUN.ammo < T.gun.max;
+function gunSell(w, d) {
+  if (!gunBoxStock()) return false;
+  const n = Math.min(T.gun.max - GUN.ammo, T.vendor.ammo.n); GUN.ammo += n; GUN.boxAt = VAG.pi;
+  gunFx('rounds', d ? d.x : w.x, d ? d.z : w.z, n, d);
+  return true;
+}
+
+// ---------------- the host, every step ----------------
+function updateGun(dt) {
+  if (!gunOn()) return;
+  gunStep(GUN, dt);
+  for (const k of COUGARS) if (k.dead && k.state !== 'away') Object.assign(k, { state: 'away', hunts: false });
+  for (const F of FALCONS) if (F.dead && F.state !== 'away') F.state = 'away';
+  for (const n of SNAKES) if (n.dead) { n.state = 'hide'; n.k = 0; n.at = 1e12; }
+  for (const e of [HANK, VAG]) if (e.gunHp < 1) e.gunHp = Math.min(1, e.gunHp + dt / 60);   // (they mend: 1 a minute)
+}
+function resetGun() {
+  const d = GUN.by; if (d && d.holding === GUN) { d.holding = null; d.holdKind = null; }
+  Object.assign(GUN, { hank: true, by: null, stow: false, h: 0, vx: 0, vz: 0, vy: 0, spin: 0, ammo: T.gun.ammo0, cd: 0, fetchT: 0, boxAt: -1, said: {} });
+  gunRng = mulberry32(7919 + 104729 * ++GUN.n);
+  for (const b of BODIES) if (b.m) b.m.root.parent?.remove(b.m.root); BODIES.length = 0;
+  HANK.dead = false; HANK.gunHp = 1; VAG.gunHp = 1;
+  for (const o of G.dogs) if (o.dead) { o.dead = false; o.ko = false; o.hp = 1; o.stunT = 0; }
+  for (const k of COUGARS) k.dead = false;
+  for (const F of FALCONS) F.dead = false;
+  for (const n of SNAKES) n.dead = false;
+}
+onReset(resetGun, 113);   // GUN (after FISHING)
+
+// ---------------- what you see and hear (every screen) ----------------
+const GSND = (() => {   // its own synth bits (on Sound's): the crack, the click of an empty chamber, the bolt, a ricochet
+  const tone = (A, type, t, f0, f1, dur, vol, pan, att = 0.002) => { const o = A.ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + att + dur); const g = A.ac.createGain(); A.env(g, t, att, 1, dur); o.connect(g); g.connect(A.out(vol, pan)); o.start(t); o.stop(t + att + dur + 0.03); };
+  const hiss = (A, t, type, f, q, dur, vol, pan) => { const n = A.ac.createBufferSource(); n.buffer = A.noiseBuf; const fl = A.ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = A.ac.createGain(); A.env(g, t, 0.002, 1, dur); n.connect(fl); fl.connect(g); g.connect(A.out(vol, pan)); n.start(t, Math.random()); n.stop(t + dur + 0.05); };
+  return {
+    bang(pan = 0, vol = 0.6) { const A = Sound.raw(); if (!A) return; const t = A.ac.currentTime; hiss(A, t, 'lowpass', 2400, 0.6, 0.22, vol, pan); hiss(A, t, 'bandpass', 5200, 0.8, 0.05, vol * 0.7, pan); tone(A, 'sine', t, 140, 38, 0.3, vol * 0.9, pan); hiss(A, t + 0.12, 'lowpass', 600, 0.5, 0.7, vol * 0.18, pan); },
+    click(pan = 0, vol = 0.25) { const A = Sound.raw(); if (!A) return; const t = A.ac.currentTime; tone(A, 'square', t, 2200, 1500, 0.012, vol, pan, 0.001); tone(A, 'square', t + 0.05, 1600, 900, 0.015, vol * 0.6, pan, 0.001); },
+    bolt(pan = 0, vol = 0.2) { const A = Sound.raw(); if (!A) return; const t = A.ac.currentTime; hiss(A, t, 'bandpass', 3000, 2, 0.04, vol, pan); tone(A, 'square', t + 0.11, 1400, 700, 0.02, vol, pan, 0.001); hiss(A, t + 0.2, 'bandpass', 2600, 2, 0.05, vol, pan); },
+    rico(pan = 0, vol = 0.22) { const A = Sound.raw(); if (!A) return; const t = A.ac.currentTime; tone(A, 'sine', t, 3800, 900, 0.45, vol, pan, 0.003); hiss(A, t, 'highpass', 4000, 0.7, 0.05, vol, pan); },
+  };
+})();
+// (relayed online) kind: what happened; a: a number (rounds, a yaw, a zone); d: the dog (its pad rumbles); x2, z2: the far end (a shot), a height (a hit)
+function gunFx(kind, x, z, a = 0, d = null, x2 = 0, z2 = 0) {
+  const pan = panOf(x, z), gy = groundY(x, z), pl = d && d.player;
+  switch (kind) {
+    case 'drop': SFX.clack(pan, 0.2); GSND.bolt(pan, 0.12); floatText('🔫!', x, gy + 2.6, z, '#ffd36b', 1.4); break;
+    case 'pick': SFX.clack(pan, 0.12); GSND.bolt(pan, 0.18); rumble(pl, 0.25, 0.4, 90); floatText(`🔫 ${a}`, x, gy + 1.6, z, a ? '#ffd36b' : '#cfc6b8', 1.1); break;
+    case 'toss': SFX.whoosh(pan, 0.16, 0.3); break;
+    case 'clack': SFX.clack(pan, 0.1); break;
+    case 'dry': GSND.click(pan); floatText('click', x, gy + 1.9, z, '#cfc6b8', 1); rumble(pl, 0.15, 0.2, 40); break;
+    case 'bang': {
+      GSND.bang(pan); shakeCam(0.22); hitStop(0.03); rumble(pl, 1, 0.9, 160);
+      const my = gy + 0.62, fx = Math.sin(a), fz = Math.cos(a), L = Math.hypot(x2 - x, z2 - z);
+      burst(x, my, z, 8, '#fff3a0', { speed: 5, up: 0.6, size: 0.18, life: 0.12, grav: 0 }); burst(x + fx * 0.2, my, z + fz * 0.2, 5, '#ff9a3c', { speed: 3.5, up: 0.4, size: 0.14, life: 0.1, grav: 0 });
+      burst(x, my + 0.1, z, 8, '#d8d4cc', { speed: 0.8, up: 1, size: 0.22, life: 1.2, grav: -0.5 });
+      for (let q = 1; q < L; q += 1.6) { const k = q / L; burst(lerp(x, x2, k), lerp(my, groundY(x2, z2) + 0.6, k), lerp(z, z2, k), 1, '#fff6d0', { speed: 0.05, up: 0, size: 0.07, life: 0.09, grav: 0 }); }
+      break;
+    }
+    case 'hit': {   // a: the zone (GUN_ZONES), x2: how high, z2: 1 a kill shot
+      const y = x2 || gy + 0.6, Z = GUN_ZONES[a] || 'body', crit = z2 > 0;
+      burst(x, y, z, crit ? 18 : 9, '#c0392b', { speed: crit ? 3 : 2, up: 2.4, size: 0.11, life: 0.6, grav: -9 });
+      floatText({ head: 'HEADSHOT!', heart: 'HEART!', body: 'HIT!', leg: 'LEG!', graze: 'GRAZED' }[Z], x, y + 1.2, z, crit ? '#ff5a4a' : Z === 'graze' ? '#e8dcc0' : '#ffb340', crit ? 1.7 : 1.2);
+      SFX.thud(pan, crit ? 0.3 : 0.18); if (crit) { starBurst(x, y + 0.3, z, 8, ['#ff5a4a', '#ffd36b']); hitStop(0.08); }
+      break;
+    }
+    case 'dead': floatText('✖', x, gy + 1.8, z, '#ff8a6b', 1.4); break;
+    case 'rico': GSND.rico(pan); burst(x, gy + 0.6, z, 8, '#cfc6b8', { speed: 2.2, up: 2, size: 0.1, life: 0.5, grav: -8 }); burst(x, gy + 0.6, z, 3, '#fff3a0', { speed: 4, up: 1, size: 0.08, life: 0.15, grav: 0 }); break;
+    case 'rounds': floatText(`🔫 +${a}`, x, gy + 1.7, z, '#ffd36b', 1.6); GSND.bolt(pan, 0.2); Sound.chime([0, 7], 392, 0.1); rumble(pl, 0.4, 0.5, 120); break;
+  }
+}
+const GD = { on: false, geo: null, held: null, back: null };
+function gunGeo() {
+  if (GD.geo) return GD.geo;
+  const WOOD = '#8a5a32', DARK = '#3a332c', STEEL = '#5b5f66';
+  return GD.geo = merge(P(BOX(0.07, 0.15, 0.36), WOOD, { r: [0.12, 0, 0], p: [0, -0.04, -0.3] }), P(BOX(0.075, 0.09, 0.24), DARK, { p: [0, 0.005, 0.0] }),
+    P(BOX(0.068, 0.065, 0.36), WOOD, { p: [0, -0.012, 0.29] }), P(CYL(0.017, 0.017, 0.64, 8), STEEL, { r: [Math.PI / 2, 0, 0], p: [0, 0.03, 0.4] }),
+    P(CYL(0.022, 0.022, 0.04, 8), DARK, { r: [Math.PI / 2, 0, 0], p: [0, 0.03, 0.71] }), P(SPH(6), STEEL, { s: [0.025, 0.025, 0.025], p: [0.06, 0.035, -0.06] }),
+    P(BOX(0.01, 0.01, 0.07), STEEL, { r: [0, 0.5, 0], p: [0.04, 0.035, -0.05] }), P(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI), DARK, { r: [0, Math.PI / 2, Math.PI], p: [0, -0.045, -0.04] }),
+    P(BOX(0.01, 0.02, 0.6), '#5a3a22', { p: [0, -0.085, 0.05] }));   // (stock, action, fore-end, barrel, muzzle, bolt, trigger guard, the sling under it)
+}
+function gunMake() {
+  GD.on = true;
+  GD.held = new THREE.Group(); scene.add(GD.held); seaKeep(GD.held); part(GD.held, gunGeo());
+  GD.back = new THREE.Group(); const inner = new THREE.Group(); inner.rotation.x = -Math.PI / 2; inner.scale.setScalar(1 / 0.74); GD.back.add(inner); part(inner, gunGeo(), { shadow: false });
+  GD.back.position.set(0.02, 0.45, -0.44); GD.back.rotation.z = 0.75;   // (across his back, muzzle up over his shoulder)
+  part(GD.back, P(BOX(0.06, 1.3, 0.02), '#5a3a22', { r: [0, 0, 0], p: [0, 0.1, 0.03] }), { shadow: false });   // the sling
+  HANK.model.torso.add(GD.back);
+}
+const _gv = new THREE.Vector3();
+function syncGun(dt) {
+  if (!gunOn()) return;
+  if (!GD.on) { if (!HANK.model) return; ownDice(28559, gunMake); }   // (its own dice: drawing it mustn't move a seeded run's)
+  const R = GUN, d = R.by, away = SEA_AWAY;
+  GD.back.visible = R.hank && !HANK.dead;
+  const g = GD.held, show = !R.hank && !R.stow && (!away || !!d || onDeck(R.x, R.z, 0.2)); g.visible = show;
+  if (show && d && d.models) {
+    d.models.head.updateWorldMatrix(true, false); d.models.head.localToWorld(_gv.set(0.13, -0.08, d.models.mouthZ - 0.05)); g.position.copy(_gv);
+    const kick = Math.max(0, R.cd - T.gun.cd + 0.25) * 1.2; g.rotation.set(-0.04 - kick, d.yaw, 0, 'YXZ');
+  } else if (show) {
+    if (R.h > 0.05) { g.position.set(R.x, groundY(R.x, R.z) + 0.1 + R.h, R.z); g.rotation.set(G.time * (R.spin || 6), R.yaw, 0, 'YXZ'); }   // flying, end over end
+    else { g.position.set(R.x, groundY(R.x, R.z) + 0.05, R.z); g.rotation.set(0, R.yaw, Math.PI / 2, 'YXZ'); }   // lying on its side
+  }
+  // the dead: Hank flat on his back; the vagabond too; a shot coyote, cougar, falcon on its side where it fell
+  const hk = HANK, M = hk.model;
+  if (hk.dead && M) { M.mat.visible = false; M.root.position.set(hk.x, groundY(hk.x, hk.z) + 0.3, hk.z); M.root.rotation.set(-Math.PI / 2, hk.yaw, 0); M.armL.rotation.x = M.armR.rotation.x = -2.8; M.armR.rotation.z = 0; M.legs[0].rotation.x = M.legs[1].rotation.x = 0; M.torso.rotation.x = 0; }
+  const v = VAG, VM = v.model; if (v.st === 'dead' && VM && v.mode === 'land') { VM.root.rotation.order = 'YXZ'; VM.root.position.set(v.x, groundY(v.x, v.z) + 0.3, v.z); VM.root.rotation.set(-Math.PI / 2, v.yaw, 0); VM.armL.rotation.set(-2.8, 0, 0); VM.armR.rotation.set(-2.8, 0, 0); VM.legs[0].rotation.set(0, 0, 0); VM.legs[1].rotation.set(0, 0, 0); if (VM.bed) VM.bed.visible = false; }
+  for (const b of BODIES) {
+    if (!b.m) {
+      b.m = ownDice(28600 + BODIES.indexOf(b), () => b.kind === 'cougar' ? makeCougar() : b.kind === 'falcon' ? makeFalcon() : makeCoyote(b.a));
+      const r = b.m.root; r.visible = true; r.rotation.order = 'XYZ'; if (b.m.shadow) b.m.shadow.visible = false;
+      const H = b.kind === 'cougar' ? 0.92 : b.kind === 'falcon' ? 0 : b.a ? 0.95 : 0.82, rr = b.kind === 'cougar' ? 0.36 : b.kind === 'falcon' ? 0.3 : 0.3;
+      r.position.set(b.x + Math.cos(b.yaw) * H, groundY(b.x, b.z) + rr, b.z - Math.sin(b.yaw) * H); r.rotation.set(0, b.yaw, Math.PI / 2);
+      if (b.kind === 'falcon') r.rotation.set(0, b.yaw, 2.6);
+    }
+    b.m.root.visible = !away;
+  }
+}
+onSync(syncGun, 175);   // GUN: on Hank's back, in a dog's jaws, lying about; the dead (Hank, the vagabond, bodies)
+
+// ---------------- the overlay: ✊ 🔫 by it lying, the aim (a line to the target, its zone), the rounds left; a dog near Hank's back ----------------
+function drawGunOverlay() {
+  if (G.mode !== 'play' || !gunOn()) return;
+  const R = GUN, t = performance.now() / 1000, away = SEA_AWAY;
+  const mine = d => { if (NET.role === 'guest') { const L = d.player && netLocalOf(d.player.slot); return L ? { kind: L.kind || 'pad' } : null; } return d.player && d.player.kind !== 'net' ? d.player : null; };
+  if (R.hank && !HANK.dead && !away && !R.said.drop) for (const o of G.dogs) {   // behind him: a pounce knocks it off
+    if (!mine(o) || Math.hypot(o.x - HANK.x, o.z - HANK.z) > 5) continue;
+    const bx = HANK.x - Math.sin(HANK.yaw) * 1.4, bz = HANK.z - Math.cos(HANK.yaw) * 1.4;
+    nudge('gunBack', bx, HANK.y + 1.8, bz, `${keyLabel(mine(o), 'pounce')} 🔫`, '#ffd36b'); break;
+  }
+  if (!R.hank && !R.by && !R.stow && !away) for (const o of G.dogs) {
+    const q = mine(o); if (!q || o.holding || bucketOf(o) || o.air || o.dead || Math.abs(o.x - R.x) > 4 || Math.abs(o.z - R.z) > 4) continue;
+    const [px, py, pz] = proj(R.x, groundY(R.x, R.z) + 0.9, R.z); if (pz > 1) break;
+    const k = keyLabel(q, 'grab'); forageChip(px, py + Math.sin(t * 6) * 2, `${k === '✊' ? '' : k + ' '}✊ 🔫`, 'rgba(90,70,50,.92)'); break;
+  }
+  const d = R.by, p = d && mine(d);
+  if (p && !away) {   // in its jaws: where it'd hit (a dotted line, a ring on the target), Ⓑ and the rounds left
+    const A = gunAim(d), o = gunMuzzle(d), ex = A.t ? A.t.x : d.x + Math.sin(d.yaw) * T.gun.range * 0.35, ez = A.t ? A.t.z : d.z + Math.cos(d.yaw) * T.gun.range * 0.35;
+    const [ax, ay, az] = proj(o.x, groundY(o.x, o.z) + 0.6, o.z), [bx, by, bz] = proj(ex, groundY(ex, ez) + (A.t && A.t.up ? 1.2 : 0.5), ez);
+    if (az <= 1 && bz <= 1) {
+      ctx.save(); ctx.setLineDash([4, 6]); ctx.lineDashOffset = -t * 30; ctx.strokeStyle = A.t ? 'rgba(255,90,74,.8)' : 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+      if (A.t) { const r = 12 + 2 * Math.sin(t * 8); ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx - r - 5, by); ctx.lineTo(bx - r + 4, by); ctx.moveTo(bx + r - 4, by); ctx.lineTo(bx + r + 5, by); ctx.moveTo(bx, by - r - 5); ctx.lineTo(bx, by - r + 4); ctx.moveTo(bx, by + r - 4); ctx.lineTo(bx, by + r + 5); ctx.stroke(); }
+      ctx.restore();
+    }
+    const [px, py, pz] = proj(d.x, d.y + 2.3, d.z);
+    if (pz <= 1) forageChip(px, py, `${keyLabel(p, 'pounce')} 🔫 ${R.ammo}`, R.ammo ? 'rgba(150,60,40,.92)' : 'rgba(80,70,60,.85)');
+  }
+  for (const o of G.dogs) if (o.dead) { const [px, py, pz] = proj(o.x, o.y + 1.4, o.z); if (pz <= 1) forageChip(px, py, '🕯️', 'rgba(40,30,30,.7)'); }
+}
+// JOURNEY SAVE: the rifle (on his back, where it lay, in whose jaws: at its feet), its rounds, what Hank's said; the dead: Hank, the vagabond, dogs, cougars, falcons, bodies
+onSave('gun', () => gunOn() ? {
+  hank: GUN.hank, at: GUN.hank || GUN.stow ? null : journeyAt(GUN.by || GUN), yaw: +GUN.yaw.toFixed(2), stow: !!GUN.stow, ammo: GUN.ammo, said: GUN.said, box: GUN.boxAt,
+  hk: !!HANK.dead, vag: VAG.st === 'dead' ? journeyAt(VAG) : null, dogs: G.dogs.filter(d => d.dead && d.player && d.player.kind !== 'net').map(d => d.player.slot),
+  kq: COUGARS.filter(k => k.dead).map(k => k.i), kf: FALCONS.filter(F => F.dead).map(F => F.i), bodies: BODIES.map(b => [b.kind, +b.x.toFixed(2), +b.z.toFixed(2), +b.yaw.toFixed(2), b.a ? 1 : 0]) } : undefined, v => {
+  if (!v || typeof v !== 'object') return;
+  Object.assign(GUN, { ammo: clamp(v.ammo | 0, 0, T.gun.max), said: v.said && typeof v.said === 'object' ? v.said : {}, boxAt: Number.isFinite(v.box) ? v.box : -1, yaw: +v.yaw || 0, by: null, h: 0, vx: 0, vz: 0, vy: 0, spin: 0 });
+  GUN.hank = !!v.hank; GUN.stow = !!v.stow; if (!GUN.hank && !GUN.stow && !journeyPlace(GUN, v.at)) GUN.hank = true;
+  if (v.hk) { HANK.dead = true; if (GUN.hank) { GUN.hank = false; GUN.x = HANK.x + 1; GUN.z = HANK.z; } }
+  if (Array.isArray(v.vag) && VAG.mode === 'land') { if (VAG.out) vagPack(); vagUnhold(); VAG.st = 'dead'; if (journeyOK(v.vag)) vagAt(v.vag[0], v.vag[1], VAG.yaw); }
+  if (Array.isArray(v.dogs)) for (const s of v.dogs) { const d = G.dogs.find(o => o.player && o.player.slot === s); if (d) Object.assign(d, { dead: true, ko: true, koAt: G.time, hp: 0, stunT: 0.5 }); }
+  for (const i of Array.isArray(v.kq) ? v.kq : []) { const k = COUGARS[i]; if (k) Object.assign(k, { dead: true, state: 'away', hunts: false }); }
+  for (const i of Array.isArray(v.kf) ? v.kf : []) { const F = FALCONS[i]; if (F && F !== FALCON) Object.assign(F, { dead: true, state: 'away' }); }
+  if (Array.isArray(v.bodies)) for (const b of v.bodies) if (Array.isArray(b) && ['coyote', 'cougar', 'falcon'].includes(b[0]) && Number.isFinite(b[1]) && Number.isFinite(b[2])) gunBody(b[0], b[1], b[2], +b[3] || 0, !!b[4]);
+}, 36);
+// online: the bodies (only sent again when they change)
+function gunBodiesOut() { return BODIES.map(b => [b.kind, Math.round(b.x * 10) / 10, Math.round(b.z * 10) / 10, Math.round(b.yaw * 100) / 100, b.a ? 1 : 0]); }
+function gunBodiesIn(v) {
+  if (!Array.isArray(v) || JSON.stringify(v) === JSON.stringify(gunBodiesOut())) return;
+  for (const b of BODIES) if (b.m) b.m.root.parent?.remove(b.m.root); BODIES.length = 0;
+  for (const b of v) if (Array.isArray(b)) BODIES.push({ kind: b[0], x: +b[1] || 0, z: +b[2] || 0, yaw: +b[3] || 0, a: !!b[4] });
+}
+// DEV MENU: the rifle at the dog's nose (✊ takes it), a few rounds in it
+function devGun() {
+  const d = G.dogs[0]; if (!d) return;
+  if (!T.gun.on) T.gun.on = true;
+  if (GUN.by !== d) { if (d.holding) releaseHold(d, false); Object.assign(GUN, { hank: false, stow: false, by: null, x: d.x + Math.sin(d.yaw) * 0.95, z: d.z + Math.cos(d.yaw) * 0.95, yaw: d.yaw, h: 0, vx: 0, vz: 0, vy: 0, spin: 0 }); }
+  GUN.ammo = Math.max(GUN.ammo, 5);
+  toast('🔫 5', '');
+}
+expose(() => ({ GUN, BODIES, GUN_ZONES, gunBonked, gunOffHank, gunGrip, gunPick, gunLetGo, gunPress, gunTargets, gunAim, gunTrace, gunZone, gunShoot, gunHit, gunKill,
+  gunDig, gunSell, gunBoxStock, updateGun, resetGun, reviveShot, devGun, gunFx, GD, gunRngSet: s => { gunRng = mulberry32(s); } }));   // GUN
 
 // =====================================================================
 // SAILING — a boat under sail, the flock on deck (issue #74). The deck is a pen (DECK) and never moves in the world: the sea goes by
@@ -31274,7 +31810,7 @@ const NET_TYPES = {
       heldBy: '@dog',   // in another dog's jaws
       ropeI: { c: 'i', get: d => d.holding && d.holding.isRope ? d.ropeI : -1 },   // ROPES: which node it bites
       greens: .02, salt: 'i', fish: 'i',   // FORAGE: what it's carrying (FISHING: fish)
-      hp: .01, mauled: 'b', maulEsc: .05, ko: 'b',   // health, pinned under a cougar (and how close to breaking free), out cold
+      hp: .01, mauled: 'b', maulEsc: .05, ko: 'b', dead: 'b',   // health, pinned under a cougar (and how close to breaking free), out cold
       heldWrig: .05,   // in another dog's jaws: how close to wriggling free
       rol: { c: 's', get: d => d.role + ':' + TRAITS.map(t => d.lv[t.id] | 0).join(''), set: (d, v) => netDogRole(d, v) },   // ROLES & TRAINING: its role and levels
       cold: .02, crevEsc: .05, crev: { c: 'b', get: d => !!d.crev, set: (d, v) => { d.crev = v ? d.crev || true : null; } },   // MOUNTAIN PASS: frozen stiff; down a crack (how near out)
@@ -31361,6 +31897,9 @@ const NET_TYPES = {
   },
   fold: { tag: 'm', one: () => FOLD_NET, fields: { b: { c: 's', get: () => foldNetOut(), set: (o, v) => foldNetIn(v) } } },   // RAM FOLDS: which camp pens have one (in order: pens' indices agree)
   eco: { tag: '9', one: () => ECO, fields: { show: { c: 's', get: () => ecoNetOut(), set: (o, v) => ecoNetIn(v) } } },   // ECOSYSTEM: each leg's wild, as the map shows it
+  gun: { tag: '3', one: () => GUN, fields: {   // GUN: the rifle (on Hank's back, where, in whose jaws), its rounds; the bodies
+    hank: 'b', x: .03, z: .03, h: .02, yaw: 'a', by: '@dog', stow: 'b', ammo: 'i', cd: .05,
+    bodies: { c: 'j', get: () => gunBodiesOut(), set: (o, v) => gunBodiesIn(v) } } },
   rod: { tag: '2', one: () => ROD, fields: {   // FISHING: the rod (where, in whose jaws), its line (the phase, the bobber, the fish on it, the strain), the cat bowl (where, its fish)
     on: 'b', x: .03, z: .03, h: .02, yaw: 'a', by: '@dog', stow: 'b', ph: 's', gauge: .02, bx: .03, bz: .03, bh: .02, dip: .02,
     fk: 's', fw: .05, fx: .03, fz: .03, fy: .02, fyaw: 'a', fst: 's', ten: .02, dist: .05,
@@ -31456,7 +31995,7 @@ const NET_TYPES = {
   },
   clock: { tag: 'k', one: () => G.clock, fields: { hour: .001, day: 'i' } },
   kin: { tag: 'y', one: () => KIN, fields: { v: { c: 's', get: () => kinNetOut(), set: (o, v) => kinNetIn(v) } } },   // LINEAGE: the family's records (only sent again when they change)
-  stats: { tag: 'S', one: () => G.stats, fields: { start: 'i', born: 'i', eaten: 'i', starved: 'i', old: 'i', salt: 'i', saved: 'i', cougar: 'i', falcon: 'i', thirst: 'i', snake: 'i', bled: 'i', infect: 'i', pox: 'i', poxed: 'i', cured: 'i', buried: 'i', cast: 'i', cold: 'i', drowned: 'i', shark: 'i', kraken: 'i', siren: 'i', left: 'i' } },
+  stats: { tag: 'S', one: () => G.stats, fields: { start: 'i', born: 'i', eaten: 'i', starved: 'i', old: 'i', salt: 'i', saved: 'i', cougar: 'i', falcon: 'i', thirst: 'i', snake: 'i', bled: 'i', infect: 'i', pox: 'i', poxed: 'i', cured: 'i', buried: 'i', cast: 'i', cold: 'i', drowned: 'i', shark: 'i', kraken: 'i', siren: 'i', left: 'i', shot: 'i' } },
   boss: { tag: 'E', one: () => CANYON.boss, fields: { hp: 'i', max: 'i', on: 'b', beaten: 'b' } },   // FALCON CANYON: THE GREAT FALCON's fight (the HUD's hearts)
   // MOUNTAIN PASS: the yeti, his snowballs, the fire camps, the blizzard, the cracked rock wall
   yeti: { tag: 'X', one: () => YETI, fields: { x: 'p', z: 'p', yaw: 'a', state: 's', t: .02, hp: 'i', max: 'i', on: 'b', beaten: 'b', how: 's', hurtT: .05, walk: .05 }, animate: Y => { Y.y = groundY(Y.x, Y.z); } },
@@ -31477,7 +32016,7 @@ const NET_TYPES = {
   pox: { tag: 'x', one: () => POX, fields: { n: 'i', at: { c: 's', get: o => o.at || '', set: (o, v) => { o.at = v || null; } } } },   // SHEEP POX: nights at the place (the HUD's warning)
   hank: {   // Hank walks in the sim; his lines arrive as effects (hank) and drive his bubble and pointing on each screen
     tag: 'H', one: () => HANK,
-    fields: { x: 'p', z: 'p', vx: .1, vz: .1, yaw: 'a', stumble: .05, celebrate: 'b', asleep: 'b',
+    fields: { x: 'p', z: 'p', vx: .1, vz: .1, yaw: 'a', stumble: .05, celebrate: 'b', asleep: 'b', dead: 'b',   // (GUN: shot)
       clippers: 'b', shearing: 'b', lift: .02,   // shearing: has his clippers, clipping a sheep, over a fence
       meds: 'j', shovel: 'b', tending: 'b', digging: 'b', building: 'b',
       rope: { c: 'i', get: hk => hk.rope ? hk.rope.i : -1, set: (hk, v) => { hk.rope = v >= 0 ? ROPES[v] || null : null; } }, ropeI: 'i',   // ROPES: the rope he's tugging, his grip   // VET: his stock, his shovel, at a patient, digging a grave (REMAINS: building a cemetery)
@@ -31718,6 +32257,7 @@ function netRefStr(v) {
   if (v === VAG) return 'V0';   // VAGABOND: by his coat
   if (v.isLlama) return 'l' + NET_TYPES.llama.id(v);   // LLAMAS: by the scruff
   if (v.isRod) return '20';   // FISHING: the rod
+  if (v.isGun) return '30';   // GUN: the rifle
   if (v.isHerd) return 'e' + v.id;   // DUCKS (the TRIALS' sheep)
   if (v.isCat) return 'I' + v.id;   // MICE & CATS: by the scruff (a coyote's prey)
   return null;
@@ -32048,6 +32588,7 @@ function netKindOf(h) {   // one a line
     : h === VAG ? 'vag'
     : h.isLlama ? (h.age >= T.llama.adultDays ? 'llama' : 'cria')   // LLAMAS
     : h.isRod ? 'rod'   // FISHING
+    : h.isGun ? 'gun'   // GUN
     : '';
 }
 function netPredOK(d) { return G.mode === 'play' && !G.paused && !menuUp() && !(FX.stop > 0) && !d.air && !d.heldBy && !(d.stunT > 0) && !(d.hopT > 0) && !d.mauled && !d.ko && !(d.holding && d.holding.isRope && d.holding.tug) && !(d.holding && d.holding.isRod && d.holding.ph === 'fight') && !d.crev && !d.slide && !d.tubT && !(d.holding && (d.holding.isStation || d.holding.isRing && d.holding.st !== 'held')); }   // (ROPES: in a tug of war the host moves it; MOUNTAIN PASS: down a crack, sliding; SAILING: at a station, hauling a ring's line)
@@ -33044,7 +33585,8 @@ kinFx = fxDef('kinFx', kinFx);   // LINEAGE: 🧬 over a ram and his kin
 wildFx = fxDef('wildFx', wildFx);   // WILD RAMS: found, roped, broken, bolting, following, a hop, one of the flock
 dirtFx = fxDef('dirtFx', dirtFx);   // MUDDY DOGS: splut, sploosh, clonk, a shake, clean
 seaFx = fxDef('seaFx', seaFx); ringFx = fxDef('ringFx', ringFx);   // SAILING: everything you see and hear of the voyage (its own synth: SEAS), the life rings
-fishFx = fxDef('fishFx', fishFx);   // FISHING: a cast, a bite, the fight, a catch, the bowl
+fishFx = fxDef('fishFx', fishFx);
+gunFx = fxDef('gunFx', gunFx);   // GUN: a shot, a hit, a click, rounds   // FISHING: a cast, a bite, the fight, a catch, the bowl
 for (const k of Object.keys(Sound)) {
   const d = Object.getOwnPropertyDescriptor(Sound, k);
   if (!d || typeof d.value !== 'function' || k === 'init' || k === 'raw') continue;
@@ -33127,6 +33669,7 @@ function step(dt) {
     updateWild(dt, dtH);     // WILD RAMS: grazing, shy, roped, led to the flock; the castaway
     updateMiceCats(dt, dtH); // MICE & CATS: mice at the feed, strays, our cats
     updateFishing(dt, dtH);  // FISHING: a dog's line out, a fish on
+    updateGun(dt);  // GUN: the rifle lying about, the dead kept dead
     updateEco(dtH);          // ECOSYSTEM: every leg's wild, an hour at a time
     if (!SEA.on) {   // (nothing of the land's comes to sea, or down to the harbour)
     updateCoyotes(dt);
@@ -33274,6 +33817,7 @@ const DEV_CHEATS = [
   { code: 'Backslash', key: '\\', icon: '🦙', tip: 'Llamas here (again: one a guard, in a blanket and a pack)', land: true, fn: () => devLlama() },   // LLAMAS
   { code: null, key: '', icon: '♈', tip: 'A wild ram by the dog (again: on a rope, led)', land: true, fn: () => devWild() },   // WILD RAMS
   { code: null, key: '', icon: '🎣', tip: 'A rod and a cat bowl; on a stream bank', land: true, fn: () => devFish() },   // FISHING
+  { code: null, key: '', icon: '🔫', tip: 'Hank\'s rifle at the dog\'s nose, 5 rounds', fn: () => devGun() },   // GUN
   { code: null, key: '', icon: '🏖', tip: "Alongside the castaway ram's island", fn: () => devCastaway() },
   { code: null, key: '', icon: '🐱', tip: 'A stray by the dog, mice round it (again: it\'s ours, and a mate)', land: true, fn: () => devCat() },   // MICE & CATS
   { code: 'KeyX', key: 'X', icon: '🕳', tip: 'Coyotes dig into a pen', land: true, fn: () => devBurrow() },   // BURROWS
