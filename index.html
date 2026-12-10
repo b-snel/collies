@@ -538,6 +538,7 @@
   .tb { position:absolute; width:58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:26px; line-height:1;
     background:rgba(27,26,40,.55); border:3px solid rgba(255,248,232,.8); box-shadow:0 3px 0 rgba(0,0,0,.35); touch-action:none; }
   .tb.on { background:rgba(255,211,107,.85); transform:scale(.92); }
+  .tb.lock { background:rgba(255,211,107,.85); box-shadow:0 0 0 4px rgba(255,211,107,.4), 0 3px 0 rgba(0,0,0,.35); }   /* latched: a tap again lets go */
   .tb.big { width:74px; height:74px; font-size:34px; }
   #tBtns { position:absolute; right:calc(env(safe-area-inset-right) + 12px); bottom:12px; width:220px; height:200px; }
   #tSys { position:absolute; right:calc(env(safe-area-inset-right) + 220px); top:8px; display:flex; gap:8px; }   /* left of #needs (JS) */
@@ -1087,6 +1088,7 @@ const T = {
   dogHeld: { mash: 4, decay: 0.25, tug: 9 },   // a dog in another's jaws: mash pounce this many times to wriggle free; its stick tugs the holder
   shakeCd: 0.25,   // Ⓑ (or a right-stick swing) holding something: shakes ≥ this many s apart
   shake: { daze: 0.5, max: 7, toss: 14, swing: 0.6, rest: 0.3 },   // a coyote: each shake dazes it daze s more once let go (up to max); toss shakes: shaken loose. swing/rest: right-stick past swing (from rest, or the other way) is a swing
+  touch: { tap: 0.3, bite: 0.6 },   // TOUCH: ✊ ⚡ 💤 let go within tap s: latched (lit); ✊ latched, nothing in its mouth for bite s: off
   grabKinds: {                 // speed: dog top-speed factor; pull: how hard it fights; grip: stamina per second
     sheep: { speed: 0.75, pull: 5, grip: 0, reach: 1.15, lift: 0.35 },   // a ewe or lamb stays held as long as you like (grip 0)
     lamb: { speed: 0.9, pull: 3, grip: 0, reach: 0.95, lift: 0.42 },
@@ -2383,8 +2385,10 @@ addEventListener('mouseup', e => keys.delete('Mouse' + e.button));
 addEventListener('blur', () => keys.clear());
 addEventListener('pointerdown', () => Sound.init());
 
-// ---- touch: a floating stick (left half), buttons (bottom right); one dog per touch screen ----
-const TOUCH = { on: false, mx: 0, my: 0, held: {}, edge: {}, tap: false, stick: null };
+// ---- touch: a floating stick (left half: it rests where the thumb last was), buttons (bottom right); one dog per touch screen ----
+// ✊ ⚡ 💤: a tap latches (lit) till: ✊ again or its mouth's empty; ⚡ again or the stick let go; 💤 again, a fresh push or another button. Held: while held
+const TOUCH = { on: false, mx: 0, my: 0, held: {}, edge: {}, tap: false, stick: null, down: {}, latch: {}, drop: {}, readAt: 0 };
+const TOUCH_LATCH = new Set(['grab', 'sprint', 'lie']);
 function touchOn() {
   if (TOUCH.on) return; TOUCH.on = true; document.body.classList.add('touch');
   for (const [sel, t] of [['#title .press', '▶'], ['#end .press', '↻']]) { const el = document.querySelector(sel); if (el) el.dataset.text = el.textContent = t; }
@@ -2459,16 +2463,63 @@ if (/[?&]touch\b/.test(location.search) || (matchMedia('(pointer:coarse)').match
     if (m > R) { S.x += dx * (1 - R / m); S.y += dy * (1 - R / m); dx *= R / m; dy *= R / m; }   // the stick follows a finger that runs past it
     TOUCH.mx = dx / R; TOUCH.my = dy / R; place();
   });
-  const up = e => { const S = TOUCH.stick; if (!S || S.id !== e.pointerId) return; TOUCH.stick = null; TOUCH.mx = TOUCH.my = 0; base.classList.remove('on'); base.style.left = base.style.top = ''; knob.style.transform = ''; };
-  zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+  const up = e => {   // (it stays where it was: the next touch anywhere on the left moves it)
+    const S = TOUCH.stick; if (!S || S.id !== e.pointerId) return; TOUCH.stick = null; TOUCH.mx = TOUCH.my = 0; base.classList.remove('on'); knob.style.transform = '';
+    base.style.left = clamp(S.x, 60, innerWidth * 0.55 - 60) + 'px'; base.style.top = clamp(S.y, 60, innerHeight - 60) + 'px';
+  };
+  zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up); zone.addEventListener('lostpointercapture', up);
+  addEventListener('resize', () => { if (!TOUCH.stick && base.style.left) { base.style.left = clamp(parseFloat(base.style.left), 60, innerWidth * 0.55 - 60) + 'px'; base.style.top = clamp(parseFloat(base.style.top), 60, innerHeight - 60) + 'px'; } });   // (turned: still on screen)
   for (const b of document.querySelectorAll('#tBtns [data-act]')) {
-    const act = b.dataset.act, off = () => { TOUCH.held[act] = false; b.classList.remove('on'); };
-    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); TOUCH.held[act] = TOUCH.edge[act] = true; b.classList.add('on'); });
+    const act = b.dataset.act;
+    const off = e => {   // (timed by the touches' own stamps: a slow frame doesn't make a tap a hold)
+      if (!TOUCH.held[act]) return; TOUCH.held[act] = false;   // (pointerup, then lostpointercapture: once)
+      if (e.type === 'pointerup' && TOUCH_LATCH.has(act) && !TOUCH.drop[act] && (e.timeStamp || performance.now()) - TOUCH.down[act] < T.touch.tap * 1000) TOUCH.latch[act] = { t: performance.now(), had: false };   // a tap: latched
+      TOUCH.drop[act] = false; touchLit();
+    };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); b.setPointerCapture(e.pointerId); TOUCH.held[act] = TOUCH.edge[act] = true; TOUCH.down[act] = e.timeStamp || performance.now();
+      const L = TOUCH.latch;
+      if (L[act]) { L[act] = null; TOUCH.drop[act] = true; }   // lit: this press lets go
+      if (act === 'lie') L.sprint = null; else if (act !== 'bark') L.lie = null;   // 💤: no more ⚡; up to do something: no more 💤
+      touchLit();
+    });
     b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
   }
   document.getElementById('tPause').addEventListener('pointerdown', e => { e.preventDefault(); keyEdge.add('KeyP'); });
   document.getElementById('tBarnBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (G.mode === 'play' || G.mode === 'title') openBarn(); });
 }
+// this screen's touch dog (ONLINE, a guest: its local seat's)
+function touchDog(p) {
+  if (p.dog || NET.role !== 'guest') return p.dog;
+  const L = NET.locals.find(L => L.used && L.kind === 'touch') || (NET.locals.length === 1 ? NET.locals[0] : null);
+  return L ? G.dogs.find(d => d.player && d.player.slot === L.slot) : null;
+}
+function touchRead(p, r) {
+  const now = performance.now(), L = TOUCH.latch, d = touchDog(p), m = Math.hypot(TOUCH.mx, TOUCH.my), pushed = m > 0.12;
+  if (now - TOUCH.readAt > 1000) L.sprint = L.lie = null;   // not read for a while (paused, a menu): ⚡ 💤 off
+  TOUCH.readAt = now;
+  if (L.sprint) { if (pushed) L.sprint.had = true; else if (L.sprint.had) L.sprint = null; }   // ⚡: till the stick's let go
+  if (L.lie) { if (!pushed) L.lie.had = true; else if (L.lie.had) L.lie = null; }   // 💤: till a fresh push
+  if (L.grab) {   // ✊: till its mouth's empty (a moment to bite first; a guest: and the ping)
+    if (d && (d.holding || d._hold || d.tow || bucketOf(d))) L.grab.had = true;
+    else if (L.grab.had || now - L.grab.t > T.touch.bite * 1000 + (NET.role === 'guest' ? NET.rtt : 0)) L.grab = null;
+  }
+  const on = a => (!!TOUCH.held[a] && !TOUCH.drop[a]) || !!L[a];
+  r.sprint = on('sprint'); r.lie = on('lie'); r.grab = on('grab');
+  if (pushed) { const k = m < 0.5 ? (0.35 + 0.65 * (m - 0.12) / 0.38) / m : 1; r.mx = TOUCH.mx * k; r.my = TOUCH.my * k; r.creep = m < 0.5 && !r.sprint; }
+  r.bark = !!TOUCH.edge.bark; r.pounce = !!TOUCH.edge.pounce; r.jump = !!TOUCH.edge.jump;
+  touchLit();
+  return r;
+}
+// the buttons: pressed (.on), latched (.lock); written only when it changes
+const TOUCH_BTNS = [...document.querySelectorAll('#tBtns [data-act]')];
+function touchLit() {
+  for (const b of TOUCH_BTNS) {
+    const a = b.dataset.act, k = (TOUCH.held[a] ? 1 : 0) + (TOUCH.latch[a] ? 2 : 0);
+    if (b._lit !== k) { b._lit = k; b.classList.toggle('on', k === 1); b.classList.toggle('lock', k >= 2); }
+  }
+}
+expose(() => ({ TOUCH, touchDog }));
 const anyKey = list => list.some(c => keys.has(c));
 const anyEdge = list => list.some(c => keyEdge.has(c));
 
@@ -2514,17 +2565,12 @@ function rumble(player, strong = 0.4, weak = 0.6, ms = 120) {
 
 // read one player's controls this frame -> {mx,my,sprint,creep,bark,pounce,grab,lie,jump,shake}
 // bark, pounce, jump and shake are one-shot (edge) presses; sprint, creep, grab and lie are held.
-// Grab: hold to bite and keep hold, let go to drop (running: fling); Ⓑ or a right-stick swing while holding shakes.
+// Grab: hold to bite and keep hold, let go to drop (running: fling); Ⓑ or a right-stick swing while holding shakes. (Touch: a tap latches, touchRead.)
 function readInput(p) {
   const r = { mx: 0, my: 0, sprint: false, creep: false, bark: false, pounce: false, grab: false, lie: false, jump: false, shake: false };
   if (p.kind === 'bot') return Object.assign(r, p.bot || {});   // scripted player for automated tests
   if (p.kind === 'net') return netReadInput(p, r);              // ONLINE: a friend's dog, driven by what their browser sends
-  if (p.kind === 'touch') {   // a light push creeps; ⚡ sprints
-    const m = Math.hypot(TOUCH.mx, TOUCH.my);
-    if (m > 0.12) { const k = m < 0.5 ? (0.35 + 0.65 * (m - 0.12) / 0.38) / m : 1; r.mx = TOUCH.mx * k; r.my = TOUCH.my * k; r.creep = m < 0.5 && !TOUCH.held.sprint; }
-    r.sprint = !!TOUCH.held.sprint; r.lie = !!TOUCH.held.lie; r.grab = !!TOUCH.held.grab; r.bark = !!TOUCH.edge.bark; r.pounce = !!TOUCH.edge.pounce; r.jump = !!TOUCH.edge.jump;
-    return r;
-  }
+  if (p.kind === 'touch') return touchRead(p, r);   // a light push creeps; ⚡ sprints
   if (p.kind === 'pad') {
     const gp = padState(p.index); if (!gp) return r;
     let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
@@ -17259,16 +17305,16 @@ const HINTS = {
 const TOUCH_HINTS = {
   start: 'Walk into the gate to <b>push</b> it',
   herd: 'Sheep flee you. <b>Circle behind</b> them',
-  modes: 'Light push: <b>creep</b>. Hold ⚡: <b>sprint</b> (they scatter)',
+  modes: 'Light push: <b>creep</b>. ⚡: <b>sprint</b> (they scatter)',
   bark: '📣 <b>Bark</b>: spooks sheep and coyotes',
   pounce: '💥 <b>Pounce</b>: a dash. Into a sheep: it flies',
-  grab: 'Hold ✊ to <b>grab</b>. Let go running: <b>fling</b>. ✊ + 💥 <b>shake</b>',
-  lie: 'Hold 💤 to <b>lie down</b>: calms the flock',
+  grab: '✊ <b>grab</b>, ✊ again: drop. Running: <b>fling</b>. 💥 <b>shake</b>',
+  lie: '💤 <b>lie down</b>: calms the flock',
   travel: 'Follow the trail ➤ Pen them by nightfall',
   grass: 'Grass thin. <b>Move on</b>',
   dusk: 'Dusk! Pen them, <b>push the gate shut</b>',
-  night: 'Coyotes! 📣 💥, or ✊ + 💥 to <b>shake</b>',
-  'coyote-grab': '💥 the coyote, or ✊ + 💥, to drop the sheep',
+  night: 'Coyotes! 📣 💥, or ✊ then 💥 to <b>shake</b>',
+  'coyote-grab': '💥 the coyote, or ✊ then 💥, to drop the sheep',
   'cougar-grab': 'Cougar! 💥 it or run into it',
   'falcon-grab': '🦅 📣 under it',
   'team-bark': '😾 📣 + 📣 <b>together</b>',
@@ -17294,9 +17340,9 @@ const TOUCH_HINTS = {
   wound: '🩸 → 🩹 · 🦠 → 💊 · ➜ 🧓',
   stay: '🌙 ➜ 🤒 · move on!', pox: '🤒 → 🧪 ➜ 🧓 · move on!',   // SHEEP POX
   salt: 'Sheep need 🧂. Find white <b>salt rocks</b>',
-  bucket: '🪣! Hold ✊ to carry · wade in to fill',
+  bucket: '🪣! Wade in to fill · ✊ again: drop',
   rope: 'Rope! 2+ dogs or 🧓: <b>tug of war</b>',
-  bone: 'Bone! Let go ✊: <b>throw</b>',
+  bone: 'Bone! ✊ again: <b>throw</b>',
   tug: 'Tug! Walk back, 💥 on the beat · 💤 dig in',
   kin: '🧬 Close kin: weak lambs. A new ♈ · 🌳 🏚️',   // LINEAGE
   wild: '🌿 ♈ Creep up with a 🪢 · tug: new blood', 'wild-tug': '♈ 💥 on the beat!', 'wild-led': '♈ → 🐑', castaway: '🏖 ♈ follows you: aboard!', fold: '🚧 ♈ in it, shut: no lambs of his', 'kin-new': '🧬 ♈ New blood · 🌳 🏚️',   // WILD RAMS
@@ -17304,7 +17350,7 @@ const TOUCH_HINTS = {
   'llama-ward': '🦙 🧥 → 🏚️', 'llama-cold': '🦙 ❄️ → 🧥 · 🔥', 'llama-pack': '🦙 🎒 ← 🌿 🧂',
   cat: '🐱 🐟 → 🥣 · a few days: yours', 'cat-ours': '🐱 ✔ 🐭 ✖ 🌾', 'cat-hungry': '🐱 🐟 → 🥣!', mice: '🐭 → 🌾 by night · 🐱 ✔',   // MICE & CATS
   duck: '🦆 Gently! Rushed, they fly', trial: '🏆 On a mat: 📣 · again any time · all 8 for 🏆', keg: '🛢 ❄ 🐑 warm · 📣 a nip',   // DUCKS, TRIALS
-  rod: '🎣 Hold ✊ · by water 💥 wind up, 💥 cast', 'fish-bite': '❗ 💥 now!', 'fish-on': '🐟 💥 on the beat · runs: 💤 ⚓ · leaps ⤴: step in', fish: '🐟 → 🥣', bowl: '🥣 🐟 in it: strays come',   // FISHING
+  rod: '🎣 By water 💥 wind up, 💥 cast', 'fish-bite': '❗ 💥 now!', 'fish-on': '🐟 💥 on the beat · runs: 💤 ⚓ · leaps ⤴: step in', fish: '🐟 → 🥣', bowl: '🥣 🐟 in it: strays come',   // FISHING
   'bucket-full': '🪣 Full! To a pen\'s 💧 trough',
   water: '💧 In! Penned sheep drink',
   thirst: 'Thirsty! 🪣 → water → 💧 trough',
@@ -21144,7 +21190,8 @@ const TRIAL_HOW = {
 };
 // this screen's first player (a guest: its own), for the buttons in the words
 function trialKeyP() { const d = G.dogs.find(o => NET.role === 'guest' ? netLocalOf(o.player.slot) : o.player.kind !== 'net'); return !d ? null : NET.role === 'guest' ? { kind: netLocalOf(d.player.slot).kind || 'pad' } : d.player; }
-const trialKeys = s => s.replace(/\{(\w+)\}/g, (m, a) => keyLabel(trialKeyP(), a) || a);
+const trialKeys = s => { const p = trialKeyP(); if (p && p.kind === 'touch') s = s.replace('Hold {grab}', '{grab}').replace('let go of {grab}', '{grab} again');   // (TOUCH: ✊ latches)
+  return s.replace(/\{(\w+)\}/g, (m, a) => keyLabel(p, a) || a); };
 const AGI_TIP = { hurdle: 'Jump the hurdle: {jump}', tunnel: 'Run through the tunnel', seesaw: 'Up and over the see-saw, end to end', weave: 'Weave in and out of the poles', table: 'Up on the table and stop: down ({lie})', finish: 'Through the finish!' };
 // what to do now: [icon, words] (every screen: from what the host sends of the event)
 function trialTip(ev) {
@@ -30307,8 +30354,8 @@ Object.assign(HINTS, {
   'sea-lash': 'Let go of the tiller and it\'s lashed 🔒: she holds her heading while you see to the flock.',
 });
 Object.assign(TOUCH_HINTS, {
-  'sea-start': 'Hold ✊ at the bow ⚓, stick up. Then hold ✊ on the tiller 🧭.', 'sea-dock': '🐑 down the road ➜ ⛵, and you. Then hold ✊ on ⚓ at the bow, stick up.', 'sea-away': 'Hold ✊ on the tiller 🧭 to steer. Let go: 🔒.', 'sea-irons': 'Not into the wind (red). Bear away.', 'sea-heel': 'Flock to the <b>high side</b>, or reef 🪢.',
-  'sea-over': 'Alongside: ✊ her up. Further: ✊ a 🛟, let go. Then hold ✊ on its line 🪢.', 'sea-ring': 'Let go ✊: thrown to her. Then hold ✊ on the line 🪢.', 'sea-haul': 'Hold ✊ on the line 🪢. 💥 heaves.', 'sea-isle': 'Ashore: 🌼 🧂 💧 💎. Then ⚓ at the bow.', 'sea-anchor': 'Close by its jetty, slowly: alongside. Or sail on.', 'sea-front': '💨: the wind swings to the dashed arrow.', 'sea-night': 'Alongside an island till dawn, or sail on.', 'sea-gybe': 'Boom coming over: 💤 to duck.', 'sea-lash': 'Tiller let go: 🔒 she holds her heading.',
+  'sea-start': '✊ at the bow ⚓, stick up. Then ✊ the tiller 🧭.', 'sea-dock': '🐑 down the road ➜ ⛵, and you. Then ✊ ⚓ at the bow, stick up.', 'sea-away': '✊ the tiller 🧭 to steer. ✊ again: 🔒.', 'sea-irons': 'Not into the wind (red). Bear away.', 'sea-heel': 'Flock to the <b>high side</b>, or reef 🪢.',
+  'sea-over': 'Alongside: ✊ her up. Further: ✊ a 🛟, ✊ again. Then ✊ its line 🪢.', 'sea-ring': '✊ again: thrown to her. Then ✊ the line 🪢.', 'sea-haul': '✊ the line 🪢. 💥 heaves.', 'sea-isle': 'Ashore: 🌼 🧂 💧 💎. Then ⚓ at the bow.', 'sea-anchor': 'Close by its jetty, slowly: alongside. Or sail on.', 'sea-front': '💨: the wind swings to the dashed arrow.', 'sea-night': 'Alongside an island till dawn, or sail on.', 'sea-gybe': 'Boom coming over: 💤 to duck.', 'sea-lash': 'Tiller let go: 🔒 she holds her heading.',
 });
 function seaHUD() {   // SHARED HOOK (updateHUD): the compass points at the next island (the bow's up the screen)
   const S = SEA, w = seaNext(); if (!w) return;
@@ -30852,9 +30899,9 @@ const TUT_L = [
   { name: 'The bunch', hour: 15.5, learnt: ['modes', 'lie'], line: 'away_out',
     setup(U) { U.bunch = tutPick(5); const c = tutSpot(30, 16); U.bunch.forEach((s, i) => { const a = i * 1.257 + 0.4; tutPut(s, c.x + Math.cos(a) * 3.6, c.z + Math.sin(a) * 3.6); }); },
     steps: [
-      { text: (U, cap) => `Five more, far out. Hold ${cap('sprint')} to <b>sprint</b> over`, at: U => tutMid(U.bunch),
+      { text: (U, cap, touch) => `Five more, far out. ${touch ? 'Tap' : 'Hold'} ${cap('sprint')} to <b>sprint</b> over`, at: U => tutMid(U.bunch),
         done: (U, dt) => (U.acc += G.dogs.some(d => d.mode === 'sprint' && Math.hypot(d.vx, d.vz) > 6) ? dt : 0) > 0.8 },
-      { text: (U, cap) => `Running at sheep scatters them. Hold ${cap('lie')} to <b>lie down</b>: it settles them`, at: U => tutMid(U.bunch),
+      { text: (U, cap, touch) => `Running at sheep scatters them. ${touch ? 'Tap' : 'Hold'} ${cap('lie')} to <b>lie down</b>: it settles them`, at: U => tutMid(U.bunch),
         done: (U, dt) => (U.acc += G.dogs.some(d => d.mode === 'lie' && U.bunch.some(s => Math.hypot(d.x - s.x, d.z - s.z) < 26)) ? dt : 0) > 1.2 },
       { text: (U, cap, touch) => touch ? 'Push the stick lightly to <b>creep</b> round behind them: gently does it' : `Hold ${cap('creep')} to <b>creep</b> round behind them: gently does it`, at: U => tutMid(U.bunch), drive: U => U.bunch,
         done: (U, dt) => (U.acc += G.dogs.some(d => d.mode === 'creep' && Math.hypot(d.vx, d.vz) > 0.8 && U.bunch.some(s => Math.hypot(d.x - s.x, d.z - s.z) < 20)) ? dt : 0) > 1.5 },
@@ -30865,15 +30912,15 @@ const TUT_L = [
     setup(U) { U.ewe = tutPick(1, 5)[0]; const q = tutSpot(15, 10); tutPut(U.ewe, q.x, q.z); castSheep(U.ewe); },
     steps: [
       { text: (U, cap) => `🙃 She's on her back! <b>Pounce</b> into her ${cap('pounce')}`, at: U => ({ x: U.ewe.x, z: U.ewe.z, y: U.ewe.y, h: 1.5 }), done: U => U.ewe.state !== 'cast' },   // (under her own "!")
-      { text: (U, cap) => `Hold ${cap('grab')} to <b>grab</b> her`, at: U => U.ewe, done: (U, dt) => (U.acc += G.dogs.some(d => d.holding && G.sheep.includes(d.holding)) ? dt : 0) > 0.5 },
-      { text: () => 'Drag her home. Let go on the run to <b>fling</b> her: over the fence, even', at: U => tutIn(U.ewe) ? null : [U.ewe, tutGate()], done: U => tutIn(U.ewe) },
+      { text: (U, cap, touch) => `${touch ? 'Tap' : 'Hold'} ${cap('grab')} to <b>grab</b> her`, at: U => U.ewe, done: (U, dt) => (U.acc += G.dogs.some(d => d.holding && G.sheep.includes(d.holding)) ? dt : 0) > 0.5 },
+      { text: (U, cap, touch) => `Drag her home. ${touch ? cap('grab') + ' again' : 'Let go'} on the run to <b>fling</b> her: over the fence, even`, at: U => tutIn(U.ewe) ? null : [U.ewe, tutGate()], done: U => tutIn(U.ewe) },
       TUT_SHUT] },
   { name: 'Supper', hour: 19, time: 1, learnt: ['forage', 'deliver', 'water'], setup: tutSupper,
     steps: [
       { text: () => "They're hungry. Run over 🌼 <b>greens</b>: your dog gathers them", at: tutPlant,
         done: U => FORAGE.tips > U.tips || G.dogs.some(d => (d.greens || 0) >= TUT_T.greens - 1e-6) },
       { text: () => 'Take them to a 🌾 <b>trough</b>: either side of the fence will do', at: tutTrough, done: U => FORAGE.tips > U.tips },
-      { text: (U, cap) => `Thirsty, too. Hold ${cap('grab')} on the 🪣 <b>bucket</b> to carry it: it's full`, at: U => U.bucket && !U.bucket.by ? { x: U.bucket.x, z: U.bucket.z, h: 1.7 } : null,
+      { text: (U, cap, touch) => `Thirsty, too. ${touch ? 'Tap' : 'Hold'} ${cap('grab')} on the 🪣 <b>bucket</b> to carry it: it's full`, at: U => U.bucket && !U.bucket.by ? { x: U.bucket.x, z: U.bucket.z, h: 1.7 } : null,
         done: U => WATER.tips > U.wtips || !U.bucket || G.dogs.some(d => bucketOf(d)) },
       { text: () => 'Take it to the 💧 <b>water trough</b>. Empty? Wade into water', at: () => { const w = pens[0].water; return { x: w.x, z: w.z, y: pens[0].y, h: 2 }; },
         done: U => WATER.tips > U.wtips || !U.bucket },
