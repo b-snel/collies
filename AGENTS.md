@@ -55,7 +55,7 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
   (`worker.js`: Cloudflare TURN, `TURN_KEY_ID` in `wrangler.jsonc`, secret `TURN_KEY_TOKEN`; open `/turn` to check), else PeerJS's free one;
   `?relay`: relayed only (does the relay work?). 🌐 chip's tooltip: direct / relayed, ping.
 - Mobile: landscape. Touch → floating stick (light push = creep) + 📣 💥 ✊
-  💤 ⚡ buttons (`TOUCH`, player `kind: 'touch'`), short `TOUCH_HINTS`,
+  💤 ⚡ buttons (`TOUCH`, player `kind: 'touch'`; ✊ ⚡ 💤 a tap latches, docs/ui.md), short `TOUCH_HINTS`,
   rotate prompt in portrait. Compact HUD under 520 px tall (icons, no
   labels). `?touch` forces it.
 - Hybrid co-op: both screens can have a sofa. On a guest, a second person
@@ -344,7 +344,7 @@ A change to a system updates its file (a new system: a new file + its line here)
 - `docs/land.md`: dig spots, brambles, bonk spots (cast, mud, balker, apples).
 - `docs/water.md`: streams, the river, open water, swimming, sand, the launcher chute.
 - `docs/ropes.md`: ropes, tug of war, Hank's tug.
-- `docs/ui.md`: map, menus, barn, dawn report, end screen.
+- `docs/ui.md`: map, touch, menus, barn, dawn report, end screen.
 - `docs/ambience.md`: the sound of each leg (`AMB`, `ambMix`).
 - `docs/vagabond.md`: the vagabond (trading, mood, at sea), the Trading Post.
 - `docs/trials.md`: the sheepdog trials: the ring, the events, faults, rivals, Hank, the prizes, the keg, HUD.
