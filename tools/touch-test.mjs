@@ -10,15 +10,16 @@ await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPo
 let fails = 0;
 const check = (ok, name, v) => { console.log(ok ? 'ok  ' : 'FAIL', name, JSON.stringify(v)); if (!ok) fails++; };
 
-// fingers: id → [x, y]; down / move send every finger down, lift the one lifted (CDP)
-const F = new Map(), pts = l => l.map(([id, [x, y]]) => ({ x, y, id }));
-const down = (id, x, y) => { F.set(id, [x, y]); return cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts([...F]) }); };
-const move = (id, x, y) => { F.set(id, [x, y]); return cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts([...F]) }); };
-const lift = id => { const p = F.get(id); F.delete(id); return cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: pts([[id, p]]) }); };
+// fingers: id → [x, y]; down / move send every finger down, lift the one lifted (CDP). Stamped (s): a busy machine's slow to send, the stamps aren't
+const F = new Map(), pts = l => l.map(([id, [x, y]]) => ({ x, y, id })), now = () => Date.now() / 1000;
+const touch = (type, l, ts = now()) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts(l), timestamp: ts });
+const down = (id, x, y, ts) => { F.set(id, [x, y]); return touch('touchStart', [...F], ts); };
+const move = (id, x, y) => { F.set(id, [x, y]); return touch('touchMove', [...F]); };
+const lift = (id, ts) => { const p = F.get(id); F.delete(id); return touch('touchEnd', [[id, p]], ts); };
 const frames = async n => { for (let i = 0; i < n; i++) { const t = await page.evaluate(() => GAME.G.time); await page.waitForFunction(t => GAME.G.time > t, t, { timeout: 60000 }); } };
 const btn = act => page.evaluate(a => { const r = document.querySelector(`#tBtns [data-act=${a}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, act);
 const lit = act => page.evaluate(a => document.querySelector(`#tBtns [data-act=${a}]`).className.replace('tb', '').trim(), act);
-const tap = async (act, ms = 60) => { const [x, y] = await btn(act), q = down(9, x, y); await page.waitForTimeout(ms); await lift(9); await q; };   // (not waiting on the press: CDP answers once a slow frame's done, and that's no tap)
+const tap = async (act, ms = 60) => { const [x, y] = await btn(act), t = now(); await down(9, x, y, t); await lift(9, t + ms / 1000); };   // (ms apart by the stamps, however slow the frames)
 const dog = () => page.evaluate(() => { const d = GAME.G.dogs[0]; return { mode: d.mode, kind: d.holdKind, x: d.x, z: d.z, lie: GAME.TOUCH.latch.lie, sprint: GAME.TOUCH.latch.sprint }; });
 
 for (let i = 0; i < 20 && await page.evaluate(() => GAME.G.mode) !== 'play'; i++) { await down(1, 600, 200); await lift(1); await page.waitForTimeout(400); }
