@@ -2387,7 +2387,7 @@ addEventListener('pointerdown', () => Sound.init());
 
 // ---- touch: a floating stick (left half: it rests where the thumb last was), buttons (bottom right); one dog per touch screen ----
 // ✊ ⚡ 💤: a tap latches (lit) till: ✊ again or its mouth's empty; ⚡ again or the stick let go; 💤 again, a fresh push or another button. Held: while held
-const TOUCH = { on: false, mx: 0, my: 0, held: {}, edge: {}, tap: false, stick: null, down: {}, latch: {}, drop: {}, readAt: 0 };
+const TOUCH = { on: false, mx: 0, my: 0, held: {}, edge: {}, tap: false, stick: null, down: {}, latch: {}, drop: {} };
 const TOUCH_LATCH = new Set(['grab', 'sprint', 'lie']);
 function touchOn() {
   if (TOUCH.on) return; TOUCH.on = true; document.body.classList.add('touch');
@@ -2473,7 +2473,7 @@ if (/[?&]touch\b/.test(location.search) || (matchMedia('(pointer:coarse)').match
     const act = b.dataset.act;
     const off = e => {   // (timed by the touches' own stamps: a slow frame doesn't make a tap a hold)
       if (!TOUCH.held[act]) return; TOUCH.held[act] = false;   // (pointerup, then lostpointercapture: once)
-      if (e.type === 'pointerup' && TOUCH_LATCH.has(act) && !TOUCH.drop[act] && (e.timeStamp || performance.now()) - TOUCH.down[act] < T.touch.tap * 1000) TOUCH.latch[act] = { t: performance.now(), had: false };   // a tap: latched
+      if (e.type === 'pointerup' && TOUCH_LATCH.has(act) && !TOUCH.drop[act] && (e.timeStamp || performance.now()) - TOUCH.down[act] < T.touch.tap * 1000) TOUCH.latch[act] = { t: performance.now(), had: false, n: 0 };   // a tap: latched
       TOUCH.drop[act] = false; touchLit();
     };
     b.addEventListener('pointerdown', e => {
@@ -2496,13 +2496,11 @@ function touchDog(p) {
 }
 function touchRead(p, r) {
   const now = performance.now(), L = TOUCH.latch, d = touchDog(p), m = Math.hypot(TOUCH.mx, TOUCH.my), pushed = m > 0.12;
-  if (now - TOUCH.readAt > 1000) L.sprint = L.lie = null;   // not read for a while (paused, a menu): ⚡ 💤 off
-  TOUCH.readAt = now;
   if (L.sprint) { if (pushed) L.sprint.had = true; else if (L.sprint.had) L.sprint = null; }   // ⚡: till the stick's let go
   if (L.lie) { if (!pushed) L.lie.had = true; else if (L.lie.had) L.lie = null; }   // 💤: till a fresh push
-  if (L.grab) {   // ✊: till its mouth's empty (a moment to bite first; a guest: and the ping)
+  if (L.grab) {   // ✊: till its mouth's empty (a moment to bite first, two frames at least: slow ones too; a guest: and the ping)
     if (d && (d.holding || d._hold || d.tow || bucketOf(d))) L.grab.had = true;
-    else if (L.grab.had || now - L.grab.t > T.touch.bite * 1000 + (NET.role === 'guest' ? NET.rtt : 0)) L.grab = null;
+    else if (L.grab.had || (L.grab.n++ > 1 && now - L.grab.t > T.touch.bite * 1000 + (NET.role === 'guest' ? NET.rtt : 0))) L.grab = null;
   }
   const on = a => (!!TOUCH.held[a] && !TOUCH.drop[a]) || !!L[a];
   r.sprint = on('sprint'); r.lie = on('lie'); r.grab = on('grab');

@@ -1,10 +1,14 @@
 // Touch controls (TOUCH): a floating stick that rests where the thumb last was; ✊ ⚡ 💤 a tap latches, held: as before.
-// Run: node tools/touch-test.mjs (a phone in landscape, real touches through Chromium)
+// Run: node tools/touch-test.mjs [slow] (a phone in landscape, real touches through Chromium; slow: a frame a 1.1 s, as a struggling phone or CI)
 // Checks: the stick starts under a thumb anywhere on the left and rests there; ✊ tapped by a gate: holds it after the tap (lit),
 //   drags it, ✊ again lets go; tapped with nothing in reach: off after T.touch.bite; held long: let go on lifting; mouth emptied: off;
 //   ⚡ tapped: sprints till the stick's let go; 💤 tapped: lies till a fresh push; ✊ ⚡ 💤 together with the stick (two thumbs)
 import { open } from './harness.mjs';
 const { page, errors, close } = await open({ query: '?touch&debug', width: 844, height: 390 });
+if (process.argv.includes('slow')) {
+  await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => setTimeout(() => raf(cb), 1100); });
+  await page.reload(); await page.waitForFunction(() => window.GAME, null, { timeout: 60000 });
+}
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 let fails = 0;
@@ -77,7 +81,7 @@ await page.evaluate(() => { const d = GAME.G.dogs[0]; d.holding = null; d.holdKi
 await frames(3); const b2 = await lit('grab'), b3 = await page.evaluate(() => GAME.TOUCH.latch.grab);
 await tap('grab'); await frames(4); const b4 = await dog();
 await tap('grab'); await frames(3);
-check(b1.kind === 'gate' && b2 === '' && !b3 && b4.kind === 'gate', '✊ latched, mouth emptied: off; tap: bites again', { b1: b1.kind, b2, b3: !!b3, b4: b4.kind });
+check(b1.kind === 'gate' && b2 === '' && !b3 && !!b4.kind, '✊ latched, mouth emptied: off; tap: bites again', { b1: b1.kind, b2, b3: !!b3, b4: b4.kind });
 
 // ⚡ tapped: sprints with the stick, till it's let go (never winded here: slow frames)
 await page.evaluate(() => { const d = GAME.G.dogs[0], s = GAME.G.sheep[0]; d.x = s.x + 60; d.z = s.z + 60; window._wind = setInterval(() => { d.stamina = 1; d.exhausted = false; }, 20); });

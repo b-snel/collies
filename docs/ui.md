@@ -7,8 +7,8 @@
   Edge arrows keep clear of it (`mapDodge`). Touch: small (72 px, 112 tall screens), above the stick's rest (`mapLayout`). By his wares, the pen they go to ringed + 📍 (on the edge if off it). No trail bar.
 - **Touch** (`TOUCH`, `touchRead`, `T.touch`): a floating stick on the left 55% (it rests where the thumb last was), buttons bottom right.
   ✊ ⚡ 💤: a tap (let go within `tap` s) latches (`.lock`, lit), held: while held (as a pad). Off: ✊ again or its mouth's empty (none in
-  it after `bite` s: a guest, + the ping; `touchDog`); ⚡ again or the stick let go; 💤 again, a fresh push or another button (📣 not).
-  Not read for 1 s (paused, a menu): ⚡ 💤 off. Hints, the practice and the trials' cards say "tap" on touch (`TOUCH_HINTS`, `trialKeys`).
+  it after `bite` s and two frames: a guest, + the ping; `touchDog`); ⚡ again or the stick let go; 💤 again, a fresh push or another button (📣 not).
+  Taps timed by the events' own stamps (slow frames don't make one a hold). Hints, the practice and the trials' cards say "tap" on touch (`TOUCH_HINTS`, `trialKeys`).
 - **Menus** (`MENU`, `menuUp`, `menuTick`, `setPause`): each screen's own pause menu, barn and dawn card. Offline any of them stops
   the world. Online `G.paused` only once every connected screen's in one (a guest says so: `m`, `s.menu`), or held (`holdWorld`:
   the host's tab hidden, tests). Meanwhile their dogs lie down and wait (`menuInput`, `netReadInput`), ⏸ by the name (`G.menus`).
