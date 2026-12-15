@@ -2813,21 +2813,50 @@ const GMINX = Math.floor(minPx - 140), GMINZ = Math.floor(minPz - 110);
 let GX = Math.ceil(maxPx + 140) - GMINX + 1; if ((GX - 1) % 2) GX++;
 let GZ = Math.ceil(maxPz + 110) - GMINZ + 1; if ((GZ - 1) % 2) GZ++;
 const GN = GX * GZ;
-const gIdx = new Int32Array(GN).fill(-1);   // nearest trail sample for every cell
-{
-  const d2 = new Float32Array(GN).fill(1e12), R = 175, R2 = R * R;
-  for (let i = 0; ; i += 2) {
-    if (i > PN) i = PN;
-    const px = pX[i], pz = pZ[i];
-    const i0 = Math.max(0, Math.floor(px - R - GMINX)), i1 = Math.min(GX - 1, Math.ceil(px + R - GMINX));
-    const j0 = Math.max(0, Math.floor(pz - R - GMINZ)), j1 = Math.min(GZ - 1, Math.ceil(pz + R - GMINZ));
-    for (let j = j0; j <= j1; j++) {
-      const dz = GMINZ + j - pz, dz2 = dz * dz; if (dz2 > R2) continue; const row = j * GX;
-      for (let ii = i0; ii <= i1; ii++) { const dx = GMINX + ii - px, dd = dx * dx + dz2, k = row + ii; if (dd < d2[k]) { d2[k] = dd; gIdx[k] = i; } }
+// nearest trail sample (every 2nd, and the last) for every cell within GIDX_R of one. Was a sweep, sample by sample over its square
+// (2·10⁸ steps); now row by row the lower envelope of the samples' (x - px)² + dz² (Felzenszwalb–Huttenlocher), with the sweep's own
+// pick where it's a near-tie or out of the winner's square: the same cells, ~5× sooner (world-test checks it against the sweep)
+const GIDX_R = 175;
+const gIdx = new Int32Array(GN).fill(-1);
+(() => {   // (in a function: V8 never optimizes a loop at the module's top level)
+  const R = GIDX_R, R2 = R * R, S = [];
+  for (let i = 0; ; i += 2) { if (i > PN) i = PN; S.push(i); if (i === PN) break; }
+  const n = S.length, byX = Int32Array.from(S).sort((a, b) => pX[a] - pX[b] || a - b);
+  const lo = new Int32Array(PN + 1), hi = new Int32Array(PN + 1), dz2 = new Float64Array(PN + 1), seen = new Int32Array(PN + 1);
+  const env = new Int32Array(n), cut = new Float64Array(n + 1), inRow = new Int32Array(n), near = new Int32Array(5);
+  for (const i of S) { lo[i] = Math.max(0, Math.floor(pX[i] - R - GMINX)); hi[i] = Math.min(GX - 1, Math.ceil(pX[i] + R - GMINX)); }
+  // the sweep's pick among m samples (ascending): the first strictly nearer than the one kept (kept as a float32)
+  const sweep = (ii, list, m) => { let d = Math.fround(1e12), w = -1; for (let q = 0; q < m; q++) { const i = list[q]; if (ii < lo[i] || ii > hi[i]) continue; const dx = GMINX + ii - pX[i], dd = dx * dx + dz2[i]; if (dd < d) { d = Math.fround(dd); w = i; } } return w; };
+  for (let j = 0; j < GZ; j++) {
+    let k = -1;
+    for (let q = 0; q < n; q++) {   // this row's samples by x, onto the envelope
+      const i = byX[q], dz = GMINZ + j - pZ[i], b = dz * dz; if (b > R2) continue;
+      dz2[i] = b; seen[i] = j + 1;
+      const a = pX[i]; let s;
+      for (;;) {
+        if (k < 0) { s = -Infinity; break; }
+        const p = env[k], ap = pX[p], bp = dz2[p];
+        s = a === ap ? (b < bp ? -Infinity : Infinity) : ((b + a * a) - (bp + ap * ap)) / (2 * (a - ap));
+        if (s <= cut[k]) { k--; continue; }
+        break;
+      }
+      if (s === Infinity) continue;
+      env[++k] = i; cut[k] = k ? s : -Infinity; cut[k + 1] = Infinity;
     }
-    if (i === PN) break;
+    if (k < 0) continue;
+    let m = 0; for (const i of S) if (seen[i] === j + 1) inRow[m++] = i;
+    const row = j * GX;
+    for (let ii = 0, e = 0; ii < GX; ii++) {
+      const x = GMINX + ii;
+      while (cut[e + 1] < x) e++;
+      const w = env[e];
+      if (ii < lo[w] || ii > hi[w]) { gIdx[row + ii] = sweep(ii, inRow, m); continue; }
+      let c = 0; const dw0 = x - pX[w], dw = dw0 * dw0 + dz2[w];
+      for (let q = Math.max(0, e - 2); q <= Math.min(k, e + 2); q++) { const i = env[q], dx = x - pX[i]; if (dx * dx + dz2[i] <= dw * (1 + 1e-5)) near[c++] = i; }
+      gIdx[row + ii] = c > 1 ? sweep(ii, near.subarray(0, c).sort(), c) : w;
+    }
   }
-}
+})();
 // info about a world point relative to the trail
 const CI = { idx: 0, lat: 0, along: 0, s: 0, oW: 0, oE: 0, oC: -1e9, cap: 0 };
 function cellIdxAt(x, z) { const i = clamp(Math.round(x - GMINX), 0, GX - 1), j = clamp(Math.round(z - GMINZ), 0, GZ - 1); return j * GX + i; }
@@ -3119,7 +3148,7 @@ function heightAt(x, z, carve = true) {
   }
   return Math.max(h, -9);
 }
-for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) vH[b * VX + a] = heightAt(GMINX + a * VS, GMINZ + b * VS);
+(() => { for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) vH[b * VX + a] = heightAt(GMINX + a * VS, GMINZ + b * VS); })();
 
 // bilinear terrain height
 function terrainH(x, z) {
@@ -3168,7 +3197,7 @@ const cellBlk = (ci, x, z, side, h) => {   // 0 walkable, 1 blocked, 2 blocked b
   const y = h(x, z);
   return y - liftArr[ci.idx] > 1.6 ? 1 : y < WATER_Y + 0.45 ? (inRiver(x, z) ? 2 : 1) : 0;   // (MOUNTAIN PASS: over the floor's height there)
 };
-for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
+(() => { for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
   const k = j * GX + i, x = GMINX + i, z = GMINZ + j;
   if (gIdx[k] < 0) { blk[k] = 1; continue; }
   const ci = trailInfo(x, z);
@@ -3176,7 +3205,7 @@ for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
   if (sideDist[k] < 1e3 || sideWas[k] < 1e3) { const was = cellBlk(ci, x, z, sideWas[k] < 1.7, hWas); if (was !== b) sideOpen.push(k, b); b = was; }
   if (b) { blk[k] = 1; if (b === 2) swimOK[k] = 1; }
   if (b === 1 && !(sideDist[k] < 1e3) && openWater(ci, x, z)) { swimOK[k] = 1; if (!inRiver(x, z)) seaOK[k] = 1; }   // OPEN WATER (past the trail's edge too)
-}
+} })();
 const OBSTACLES = [];   // filled by scenery; stamped before the SDF is built
 function stampObstacle(x, z, r) {
   const i0 = Math.floor(x - r - GMINX), i1 = Math.ceil(x + r - GMINX), j0 = Math.floor(z - r - GMINZ), j1 = Math.ceil(z + r - GMINZ);
@@ -3290,6 +3319,7 @@ function regrowGrass(dtH) {
   grassDirty = true;
 }
 expose(() => ({ canyonK, CAMPS, COUGAR_CAMPS, grassAt, sAt, sdfAt, PATH_LEN, pathPoint, RIVER, terrainH, OBSTACLES, grass: { gAmt, gCap, gInit, VX, VZ, VS, GMINX, GMINZ, uploadGrass },
+  trailGrid: { gIdx, GX, GZ, GMINX, GMINZ, R: GIDX_R, pX, pZ, PN },
   groundY, riverAcross, riverAlong, inRiver, swimSdfAt, wadeSdfAt, YARDS, yardSpot, biomeW, trailInfo }));   // WORLD GENERATION
 
 // =====================================================================
@@ -3301,6 +3331,10 @@ let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+// opaque draws as three sorts them (material, then depth), but a material's instanced and plain meshes (MAT.vc, OUTLINE) kept apart:
+// interleaved, every switch between them looked its program up again and re-sent its uniforms (~40 a frame)
+const drawVar = o => o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0;
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.material.id - b.material.id || drawVar(a.object) - drawVar(b.object) || a.z - b.z || a.id - b.id);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a8dcf5');
 scene.fog = new THREE.Fog('#a8dcf5', 1e5, 2e5);   // SAILING: haze to the horizon at sea (always there, far off ashore, so no shader recompiles)
@@ -3450,13 +3484,14 @@ const BIOME = [
 ];
 const bareCol = new Float32Array(VN * 3), grassCol = new Float32Array(VN * 3);
 const vNormal = new Float32Array(VN * 3);
-{
+(() => {   // (in a function: optimized)
   const cA = new THREE.Color(), cB = new THREE.Color(), tmp = new THREE.Color(), tmp2 = new THREE.Color();
   const strata = ['#c96a3e', '#e0955a', '#b8583a', '#eab070'].map(h => new THREE.Color(h));
   const SAND = new THREE.Color('#ecdcaa'), WET = new THREE.Color('#c9b27a'), SNOW = new THREE.Color('#f2f5fa'), ROCK = new THREE.Color('#8d909c');
   const CLIFF_O = new THREE.Color('#b3a385'), HILLS_P = new THREE.Color('#6f9a48'), DIRT_P = new THREE.Color('#8a7a5a');
   const C_STRATA = ['#6e3226', '#8c4630', '#552620', '#9a5a38', '#5f2c24'].map(h => new THREE.Color(h)), C_FLOOR = new THREE.Color('#b08866'), C_DRY = new THREE.Color('#a39a62');   // FALCON CANYON
   const LUSH = new THREE.Color('#2f9a3a'), MUD = new THREE.Color('#4e3822');
+  const BIO_C = BIOME.map(b => [new THREE.Color(b.bare), new THREE.Color(b.grass)]), V_WET = new THREE.Color('#7d6e55');   // (parsed once, not per vertex)
   const P_SNOW = new THREE.Color('#f6f9fd'), P_PACK = new THREE.Color('#e2eaf3'), P_ROCK = ['#666c7a', '#565c6b', '#737a88', '#4f5564', '#7d8490'].map(h => new THREE.Color(h)), P_ALP = new THREE.Color('#aebda6'), P_ICE = new THREE.Color('#a6d6f2');   // MOUNTAIN PASS
   const P_WARM = new THREE.Color('#8a7f78'), P_HAZE = new THREE.Color('#aab6cc'), P_DEEP = new THREE.Color('#7f93b5'), P_SHADE = new THREE.Color('#c3d6f2'), P_GLOW = new THREE.Color('#fff6e6'), P_TRAIL = new THREE.Color('#cdd7e4');
   const corral = CAMPS[0];
@@ -3474,13 +3509,13 @@ const vNormal = new Float32Array(VN * 3);
     let visCap = 0;
     for (let bi = 0; bi < 4; bi++) {
       if (w[bi] < 0.001) continue;
-      tmp.set(BIOME[bi].bare); tmp2.set(BIOME[bi].grass);
+      tmp.copy(BIO_C[bi][0]); tmp2.copy(BIO_C[bi][1]);
       let vc = 0;
       if (bi === 0) { if (!walk && (steep || h > 2.5)) { tmp.copy(strata[Math.floor((h + 40) / 2.75) % 4]); tmp2.copy(tmp); vc = steep ? 0 : 0.18; } else vc = 0.3; }
       if (bi === 1) {
         if (h > 30) { tmp.copy(SNOW); tmp2.copy(SNOW); }
         else if (!walk && steep) { tmp.copy(ROCK); tmp2.copy(ROCK); }
-        else if (!walk && h < WATER_Y + 0.6) { tmp.set('#7d6e55'); }
+        else if (!walk && h < WATER_Y + 0.6) { tmp.copy(V_WET); }
         else vc = walk ? 1 : 0.85;
       }
       if (bi === 2) {
@@ -3542,7 +3577,7 @@ const vNormal = new Float32Array(VN * 3);
     if (walk) g *= 0.6 + 0.4 * smooth(10, 42, Math.hypot(x - corral.x, z - corral.z));   // the corral is already grazed down
     gInit[v] = g; gAmt[v] = g;
   }
-}
+})();
 const grassTex = new THREE.DataTexture(gTexData, VX, VZ, THREE.RedFormat, THREE.UnsignedByteType);
 grassTex.minFilter = grassTex.magFilter = THREE.LinearFilter; grassTex.unpackAlignment = 1; grassTex.generateMipmaps = false;
 function uploadGrass() { for (let k = 0; k < VN; k++) gTexData[k] = Math.round(clamp(gAmt[k], 0, 1) * 255); grassTex.needsUpdate = true; grassDirty = false; }
@@ -3556,7 +3591,7 @@ const U = {
   uGrassXf: { value: new THREE.Vector4(GMINX - VS / 2, GMINZ - VS / 2, 1 / (VS * VX), 1 / (VS * VZ)) },
   uTime: { value: 0 },
 };
-{
+(() => {
   const pos = new Float32Array(VN * 3);
   for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) { const v = b * VX + a; pos[v * 3] = GMINX + a * VS; pos[v * 3 + 1] = vH[v]; pos[v * 3 + 2] = GMINZ + b * VS; }
   const idx = new Uint32Array((VX - 1) * (VZ - 1) * 6); let o = 0;
@@ -3587,7 +3622,7 @@ const U = {
   };
   mat.customProgramCacheKey = () => 'terrain';
   const terrain = new THREE.Mesh(geo, mat); terrain.receiveShadow = true; LAND.add(terrain); LANDM.terrain = terrain;
-}
+})();
 
 // ---------------- water ----------------
 {
@@ -4372,12 +4407,12 @@ const APPLE_TREES = [], APPLES = [];
   }
 }
 // SAND: world gen's draws are done: the beach (drawn as sand: by the sea from 8 m out, low) grows nothing
-for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
+(() => { for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
   const v = b * VX + a, x = GMINX + a * VS, z = GMINZ + b * VS, ci = trailInfo(x, z), w = biomeW(ci.s)[2];
   if (w < 0.001 || ci.lat < 6.5) continue;
   const k = 1 - w * smooth(6.5, 8.5, ci.lat) * (1 - smooth(0.7, 1.1, vH[v]));
   if (k < 1) { gCap[v] *= k; gAmt[v] *= k; gInit[v] *= k; }
-}
+} })();
 // MOUNTAIN PASS: world gen's draws are done: the hidden side trail as it is now (sideOpen), its paving bare (no grass)
 {
   for (let i = 0; i < sideOpen.length; i += 2) { const k = sideOpen[i], b = sideOpen[i + 1]; blk[k] = b ? 1 : 0; swimOK[k] = b === 2 ? 1 : 0; }
@@ -4387,7 +4422,7 @@ for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
 }
 // COLD HARBOUR: world gen's draws are done too: the road down from the summit's east lip to the water is cut into the land (heights, what's
 // walkable, colours, no grass), the bay below it sunk to the seabed. From here on what's past the pier's shore end is sea (SEA_LIVE)
-{
+(() => {   // (in a function: optimized)
   const H = HARB, RP = H.pts, y0 = terrainH(RP[0].x, RP[0].z), Lr = RP[5].d - RP[1].d;
   RP.forEach((p, i) => { p.y = i < 2 ? y0 : i >= 5 ? BOAT.y : lerp(y0, BOAT.y, (p.d - RP[1].d) / Lr); });
   H.y0 = y0;
@@ -4473,7 +4508,7 @@ for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
     for (let b = 0; b + ST <= VZ - 1; b += ST) { face(X1, Z0 + b * VS, vH[b * VX + VX - 1], X1, Z0 + (b + ST) * VS, vH[(b + ST) * VX + VX - 1], 1, 0, b); face(X0, Z0 + (b + ST) * VS, vH[(b + ST) * VX], X0, Z0 + b * VS, vH[b * VX], -1, 0, b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRAD, side: THREE.DoubleSide })); LAND.add(m); }
-}
+})();
 // ---------------- MOUNTAIN PASS: what's built and what's grown up there (own rngs: the rest of the world's scenery stays where it was). ----------------
 // The ruins of an old mountain kingdom: two great statues at its gate, its road (flagstones, stair treads), a watchtower with a beacon at each
 // fire camp, the hidden stair, the old wall over the yeti's spot, his hall. Rock needles, frozen waterfalls, ice crystals, drifts, bones; the
@@ -17657,7 +17692,7 @@ MAP.lx = MAP.layer.getContext('2d'); MAP.img = MAP.lx.createImageData(VX, VZ);
 const mapSx = (x, z) => x * CAM_R.x + z * CAM_R.z, mapSy = (x, z) => x * CAM_F.x + z * CAM_F.z;   // a ground point's screen right / up, m
 const mapCell = (x, z) => clamp(Math.round((z - GMINZ) / VS), 0, VZ - 1) * VX + clamp(Math.round((x - GMINX) / VS), 0, VX - 1);
 const mapSeen = (x, z) => MAP.rv[mapCell(x, z)] > 0.5;
-{ // per cell: the land bare and grassed (sRGB, lit from the screen's top left), water; the ragged edge's noise
+(() => { // per cell: the land bare and grassed (sRGB, lit from the screen's top left), water; the ragged edge's noise
   const B = MAP.bare = new Uint8ClampedArray(VN * 3), Gc = MAP.grass = new Uint8ClampedArray(VN * 3), N = MAP.nz = new Float32Array(VN);
   const s8 = c => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055), Lx = -0.6, Ly = 0.8;
   for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
@@ -17671,7 +17706,7 @@ const mapSeen = (x, z) => MAP.rv[mapCell(x, z)] > 0.5;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;   // the big map: the whole trail
   for (let i = 0; i <= PN; i += 2) { const sx = mapSx(pX[i], pZ[i]), sy = mapSy(pX[i], pZ[i]); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
   MAP.all = { x0: x0 - 75, x1: x1 + 75, y0: y0 - 75, y1: y1 + 75 };
-}
+})();
 // the dogs uncover the land round them
 function mapReveal() {
   const R = T.map.r, E = T.map.edge, rc = Math.ceil(R / VS), rv = MAP.rv;
@@ -33145,7 +33180,7 @@ expose(() => ({ netDogLook, netLookOut, MENU, menuUp, setPause, holdWorld, menuT
 // =====================================================================
 // MAIN LOOP
 // =====================================================================
-let last = performance.now(), grassT = 0, meltUpT = 0, regrowAcc = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, perfT = 0, slowFrames = 0;
+let last = performance.now(), grassT = 0, meltUpT = 0, regrowAcc = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, perfT = 0, rawAcc = 0, cpuAcc = 0;
 function step(dt) {
   if (G.paused) return;   // PAUSE (P / Esc / Start; online, either player)
   G.time += dt; U.uTime.value = G.time;
@@ -33196,7 +33231,9 @@ function step(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  const t0 = performance.now();   // (our own time this frame: RES)
   padFrame();   // this frame's gamepad presses
+  const raw = clamp((now - last) / 1000, 0, 1);   // (unclamped: RES)
   let dt = clamp((now - last) / 1000, 0, 0.1); last = now;   // rAF time can predate `last` on the first frame
   const inBarn = barnFrame(dt), inMenu = inBarn || dawnFrame();   // HANK'S BARN, DAWN REPORT: their own buttons
   menuTick();   // MENUS: does the world wait? (offline: whenever a menu's up; online: once everyone's in one)
@@ -33230,14 +33267,27 @@ function frame(now) {
   seaAmbience(dt);   // SAILING: wind in the rig, water along the hull
   netFrameEnd(now, dt);   // ONLINE: snapshots out, status chip, pause screen
   endInputFrame();
-  // adaptive resolution: drop to 1x if the GPU is struggling
-  fpsAcc += dt; fpsN++; perfT += dt;
-  if (perfT > 2) { const avg = fpsAcc / fpsN; if (avg > 1 / 40 && renderer.getPixelRatio() > 1) { slowFrames++; if (slowFrames >= 2) { renderer.setPixelRatio(1); resize(); } } else slowFrames = 0;
+  // adaptive resolution (RES), then no fur shells
+  fpsAcc += dt; fpsN++; perfT += dt; rawAcc += raw; cpuAcc += performance.now() - t0;
+  if (perfT > 2) { const avg = fpsAcc / fpsN; resStep(rawAcc / fpsN, cpuAcc / fpsN / 1000);
     if (avg > 1 / 30 && renderer.getPixelRatio() <= 1 && T.fur.auto && !T.fur.lite) { furSlow++; if (furSlow >= 3) furLite(); } else furSlow = 0;   // FUR: still slow at the lowest resolution: no shells
-    perfT = 0; if (DEBUG) $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${renderer.info.render.calls} calls · ${G.sheep.length} sheep`; fpsAcc = 0; fpsN = 0; }
+    perfT = 0; if (DEBUG) $('fps').textContent = `${Math.round(fpsN / rawAcc)} fps · ${Math.round(cpuAcc / fpsN)} ms JS · ×${renderer.getPixelRatio()} · ${renderer.info.render.calls} calls · ${G.sheep.length} sheep`; fpsAcc = 0; fpsN = 0; rawAcc = 0; cpuAcc = 0; }
+}
+// RES: slow frames (under 40 fps, two 2 s windows running): down a step. 2× → 1× whatever's slow; below 1× only while it's the GPU
+// (our own JS under half the frame), and a step that doesn't buy back 10% is undone and that's the floor
+const RES = { steps: [0.8, 0.67], slow: 0, try: null, lock: false };
+function resSet(pr) { renderer.setPixelRatio(pr); resize(); }
+function resStep(avg, cpu) {
+  const pr = renderer.getPixelRatio();
+  if (RES.try) { if (--RES.try.n > 0) return; if (avg > RES.try.avg * 0.9) { resSet(RES.try.pr); RES.lock = true; } RES.try = null; return; }
+  if (avg <= 1 / 40) { RES.slow = 0; return; }
+  if (++RES.slow < 2) return; RES.slow = 0;
+  if (pr > 1) { resSet(1); return; }
+  if (RES.lock || cpu > avg * 0.5) return;
+  const next = RES.steps.find(s => s < pr - 0.01); if (next) { RES.try = { pr, avg, n: 2 }; resSet(next); }
 }
 function regrowT(dt) { if (regrowAcc > 0.05) { regrowGrass(regrowAcc); regrowAcc = 0; } }
-expose(() => ({ frame, step }));   // MAIN LOOP
+expose(() => ({ frame, step, RES, resStep }));   // MAIN LOOP
 // =====================================================================
 // DEV MENU (?debug; ` or a click on the fps line): the whole journey as one strip, land then sea. Click anywhere on it to go
 // there (devJump / devSea); the URL keeps it (?go=m, ?sea=…), so a reload comes back. Under it the cheats, each with its key.
@@ -33486,6 +33536,17 @@ $('tUpdate').onclick = () => location.reload();
 if (BUILD.sha && !SIM) { setTimeout(checkBuild, 3000); setInterval(checkBuild, 5 * 60e3); document.addEventListener('visibilitychange', checkBuild); }
 initHankUI();   // HANK / BARN: the title's barn button and Hank's volume slider
 if (!SIM) requestAnimationFrame(frame);
+// SHADERS: once the title's up, every material in the world (hidden ones too: the night's, the pass's, the sea's) compiled a slice at a
+// time, so none stalls the frame it first shows in (pressing start, the first coyote)
+function warmShaders() {
+  const todo = [...scene.children];
+  (function slice() {
+    const t = performance.now();
+    while (todo.length && performance.now() - t < 6) { const o = todo.shift(); if (o.parent === scene) renderer.compile(o, camera, scene); }
+    if (todo.length) setTimeout(slice, 20);
+  })();
+}
+if (!SIM) setTimeout(warmShaders, 1500);
 // installable + offline after the first visit (not on file:// or under test)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !SIM && !/localhost|127\.0\.0\.1/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>

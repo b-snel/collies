@@ -374,6 +374,8 @@ Plain symbols stay text (→ ✔ ✖ ★ ♥ Ⓐ).
 - Sound params that move: ease them (`setTargetAtTime`), never `.value =` every frame (zipper buzz).
 - DOM styles that move: write them only when they change (`will-change` them): a restyle every frame starves the game loop.
 - Fixed light count, so shaders never recompile.
+- A heavy loop at the module's top level runs unoptimized (V8, ~10× slower): put it in a function (`(() => { … })();`). World gen's are (`world-test`).
+- Speed: `RES` (MAIN LOOP) drops the pixel ratio when slow (2× → 1×; under 1× only while it's the GPU); `warmShaders` compiles every material behind the title; `setOpaqueSort` keeps a material's instanced and plain draws together. `?debug`'s FPS line: fps, ms JS a frame, ×pixel ratio, draw calls.
 - Grass/depth `DataTexture`s need `unpackAlignment = 1`.
 - Every three.js geometry, material or object made takes a `Math.random()` (its uuid): a feature that's off in `?sim` makes its own lazily (first use), so seeded runs keep their dice (LLAMAS: `spitGeo`, `llamaHalterGeo`, `llamaGear`; MUDDY DOGS: `paws`, coat copies, flies), or on its own dice (`ownDice`: the vagabond's 🧪 mat; THE ICE CAVE's block, then `CAVE_DICE` draws for what it replaced). Anything that draws each step (the goats looking about: `goatDice`, though they're gone) too: take none away. Else the seeded tests all move.
 - `CACHE` in `sw.js`: `build.js` names it from a hash of the site. Never bump it by hand.
