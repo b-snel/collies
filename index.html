@@ -19891,7 +19891,7 @@ function barnRender(dt = 1 / 60) {
   if (B.tab === 'llamas' && B.llamaM) { const t = performance.now() / 1000; B.llamaM.head.rotation.y = Math.sin(t * 0.6) * 0.3; B.llamaM.ears.forEach((e, i) => { e.rotation.x = -0.05 + Math.max(0, Math.sin(t * 2.3 + i)) ** 8 * 0.3; e.rotation.z = (i ? -1 : 1) * 0.16; }); B.llamaM.eyes.scale.y = (t * 0.7) % 3 < 0.06 ? 0.15 : 1; }   // ears twitch, it blinks
   if (B.tab === 'dogs' && B.dogTail) B.dogTail.rotation.y = Math.sin(performance.now() / 110) * 0.5;   // a happy wag
   if (B.tab === 'dogs' && B.dogM) hairStep(B.dogM, Math.min(dt, 0.05), 0);   // HAIR: it swings as the turntable turns and the head bobs
-  if (B.tab === 'dogs') thumbPump();   // DOG THUMBS (in a corner of this canvas, before the turntable's drawn over it)
+  B.fr = (B.fr || 0) + 1; if (B.tab === 'dogs' && B.fr > 2) thumbPump();   // DOG THUMBS (in a corner of this canvas, before the turntable's drawn over it; not in its first frames: they show it)
   B.r.render(B.sc, B.cam);
 }
 // DOG THUMBS: each dog's portrait for its card, rendered once per look (one a frame) by the barn's renderer in a corner of its canvas,
@@ -19982,7 +19982,7 @@ function breedPickOpen(on) {
     return;
   }
   if (old || !card || BARN.tab !== 'dogs') return;
-  BARN.pick = true; card.scrollTop = 0; card.classList.add('picking');
+  BARN.pick = true; BARN.fr = 0; card.scrollTop = 0; card.classList.add('picking');
   const el = document.createElement('div'); el.id = 'breedPick'; el.className = 'breedPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Breeds');
   el.innerHTML = `<div class="bpShow"><div class="bpView" id="bpView"></div>
       <div class="bpName"><button type="button" data-dbr="-1" aria-label="Previous breed">‹</button><b id="bpName"></b><button type="button" data-dbr="1" aria-label="Next breed">›</button></div>
@@ -20112,7 +20112,7 @@ const barnSec = (label, id, body, cls = 'swatches') => `<div class="sec"><span c
 function openBarn(sel) {
   if (BARN.open || (G.mode !== 'play' && G.mode !== 'title') || (NET.role === 'guest' && NET.dead)) return false;
   const flock = barnFlock(), guest = NET.role === 'guest';
-  BARN.open = true; BARN.fromTitle = G.mode === 'title'; BARN.fresh = 0; BARN.mem = false; BARN.listKey = ''; keys.clear();
+  BARN.open = true; BARN.fromTitle = G.mode === 'title'; BARN.fresh = 0; BARN.fr = 0; BARN.mem = false; BARN.listKey = ''; keys.clear();
   BARN.sel = sel && flock.includes(sel) ? sel : flock.includes(BARN.sel) ? BARN.sel : flock[0] || null;
   if (!barnDogs().includes(BARN.dog)) BARN.dog = barnDogs()[0] ?? 0;
   const lls = barnLlamas(); BARN.ll = sel && sel.isLlama && lls.includes(sel) ? sel : lls.includes(BARN.ll) ? BARN.ll : lls[0] || null;   // LLAMA WARDROBE
@@ -33549,10 +33549,12 @@ if (BUILD.sha && !SIM) { setTimeout(checkBuild, 3000); setInterval(checkBuild, 5
 initHankUI();   // HANK / BARN: the title's barn button and Hank's volume slider
 if (!SIM) requestAnimationFrame(frame);
 // SHADERS: once the title's up, every material in the world (hidden ones too: the night's, the pass's, the sea's) compiled a slice at a
-// time, so none stalls the frame it first shows in (pressing start, the first coyote)
+// time, so none stalls the frame it first shows in (pressing start, the first coyote). A slice only while the world's being drawn
+// (what its first frames didn't make): a page that isn't drawing (a hidden tab; the online tests, SwiftShader off) waits
 function warmShaders() {
-  const todo = [...scene.children];
+  const todo = [...scene.children]; let seen = 0;
   (function slice() {
+    const f = renderer.info.render.frame; if (f === seen) { setTimeout(slice, 100); return; } seen = f;
     const t = performance.now();
     while (todo.length && performance.now() - t < 6) { const o = todo.shift(); if (o.parent === scene) renderer.compile(o, camera, scene); }
     setTimeout(todo.length ? slice : barnWarm, 20);
@@ -33560,15 +33562,15 @@ function warmShaders() {
 }
 if (!SIM) setTimeout(warmShaders, 1500);
 // then the barn's (its canvas is a WebGL context of its own): set up, a dog and a sheep compiled on its turntable, P1's portrait made,
-// so its first open makes none of them
+// so its first open makes none of them. On the title only (the portrait's copied off the GPU: a hitch out there)
 function barnWarm() {
-  if (BARN.r || BARN.open) return;
+  if (BARN.r || BARN.open || G.mode !== 'title') return;
   try { barnStage(); } catch (e) { return; }
   const B = BARN, g = new THREE.Group(), L = dogLook(0);
   g.add(buildDog(L, (par, geo, mat = MAT.vc) => barnPart(par, geo, mat)).root);
   barnPart(g, SHEEP_GEO.body, B.bodyMat); barnPart(g, SHEEP_GEO.head, B.headMat);
   B.stand.add(g); const done = B.r.compileAsync(B.sc, B.cam); B.stand.remove(g);
-  done.then(() => { if (B.open) return; dogThumb(L); B.r.setSize(300, 300, false); thumbPump(); }).catch(() => {});
+  done.then(() => { if (B.open || G.mode !== 'title') return; dogThumb(L); B.r.setSize(300, 300, false); thumbPump(); }).catch(() => {});
 }
 // installable + offline after the first visit (not on file:// or under test)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !SIM && !/localhost|127\.0\.0\.1/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
