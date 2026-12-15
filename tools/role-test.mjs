@@ -324,12 +324,14 @@ ok(`fur: ${r9.mats} coat lengths, 2 programs (no recompiles)`, r9.programs === 2
 ok('fur: a slow machine drops the shells, keeps the coat', r9.lite, r9);
 
 // 10. the barn opens on the Dogs: a card each (a portrait), a click picks one; a sheep asked for opens the flock
-const r10 = await h.page.evaluate(() => {
+const r10 = await h.page.evaluate(async () => {
   const { G, BARN, openBarn, closeBarn, barnRender, THUMB } = GAME, out = {};
   out.solo = GAME.barnDogs().join(); const q = GAME.joinPlayer({ kind: 'bot', index: 3 }), q2 = GAME.joinPlayer({ kind: 'bot', index: 4 }), q3 = GAME.joinPlayer({ kind: 'bot', index: 5 });   // (just the dogs playing)
   openBarn(); out.tab = BARN.tab; out.cards = document.querySelectorAll('#barnList .dogCard').length; out.first = document.querySelector('.barnTabs button').dataset.tab;
   for (let i = 0; i < 8; i++) barnRender(1 / 60);
-  out.pics = [...document.querySelectorAll('#barnList .dogCard img')].filter(i => (i.getAttribute('src') || '').startsWith('data:image/png')).length;
+  const pics = () => [...document.querySelectorAll('#barnList .dogCard img')].filter(i => (i.getAttribute('src') || '').startsWith('blob:')).length;
+  for (let t = 0; t < 50 && pics() < 4; t++) await new Promise(r => setTimeout(r, 40));   // (PNGs made off the main thread)
+  out.pics = pics();
   document.querySelector('.dogCard[data-dog="2"]').click(); out.dog = BARN.dog; out.on = document.querySelector('.dogCard.on').dataset.dog;
   out.sparks = document.querySelectorAll('.dogCard .spark').length; closeBarn();
   openBarn(G.sheep.find(s => !s.dead)); out.sheepTab = BARN.tab; closeBarn();
