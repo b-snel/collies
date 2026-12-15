@@ -25,5 +25,6 @@
 - **A llama on it** (`R.llama`: LLAMAS): roped by a dog dragging it up to a wild one, a tug as Hank's (`T.llama.tug`); broken: led on it
   (`ropeHold`: it barely pulls back). No dog-on-dog tug, nor Hank or the vagabond, on a rope with a llama on it.
 - **A wild ram on it** (`R.wild`: WILD RAMS, docs/kin.md): the same, round his horns (`wildNeck`, `T.wild.tug`, `wildTugEnd`).
+  The road ram's (`ROAD.R`, `R.road`): coiled in the road in front of him, `R.cue` (grab me) till he's caught; `NET_TYPES.rope` `cue`.
 - **The trial rope** (`R.trial`, TRIALS, docs/trials.md): the llama lead's (the host's llama on it: `R.llama`) and the tug of war's (the local
   champion on its far end: `R.champ`, a dog on a rope as Hank is, `T.trial.tug`). Hank and the vagabond keep off it during an event.
