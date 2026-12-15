@@ -58,7 +58,7 @@ Issue #176. Sections: LINEAGE (after FLOCK SAVE), WILD RAMS (after LLAMAS). Test
   leg (`legs`), `lat` m off the trail (`wildSpotOK`: a llama's spot, away from the herds). Dark, shaggy, big horns. Grazes his patch,
   lies still by night; a dog walking at him (faster than `creep`) or within `close`: off (`flee`, back toward his patch if he's strayed);
   creeping, a dog gets close. Found within `findR` (🌿 ♈, Hank, the `wild` hint).
-  - **Capture** as a llama's (docs/ropes.md): a dog dragging a rope within `catchR` (`wildCatch`, `wildRope`): `R.wild`, round his horns
+  - **Capture** as a llama's (docs/ropes.md): a dog dragging a rope within `catchR` (`wildCatch`, `ropeTakes`, `wildRope`): `R.wild`, round his horns
     (`wildNeck`), a tug (`e.npc`, `hankTug` with `T.wild.tug`). He wins: bolts, wary `waryH` h. Lost: broken, `led` (`wildLed`). Two of
     the flock within `joinR`, or a pen: `wildJoin`, a sheep where he stands (his name, his fleece as `look.wool`, stubborn), `wild`.
 - **The castaway** (`kind: 'isle'`, `WILD.isle`: one of `isles`): on his island only while she's alongside it (`W.off` otherwise; his

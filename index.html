@@ -1126,6 +1126,7 @@ const T = {
   // past a side's line (win m from the start) or that side letting go: the other wins; losers are yanked (lose m/s, stun s). slack: grips kept
   // that taut. cd s before another can start. hank: a dog's mouth within r m of him with it: he walks to its far end (want s), takes it within take m;
   // heaves base + back (walking back walk m/s) + heave every beats beats (fading over heaveT, a yank m/s); past tire s weaker tireR/s down to tireMin×; again s before he plays again
+  // mark: a rope in a dog's jaws: a mark over what it'd do something with (ropeTakes), within far m, fading past near m; a cued one (R.cue): ✊ it, within far m
   // BONES: m kg, r m round; e: how bouncy a hit is; max on the map. A hit gives the thing J = (1+e)·v / (1/m + 1/its mass), its speed
   // changes J/its mass (mass: kg, × size³ for sheep, × build for dogs, × 1.56 an alpha coyote); show: × that for how far it's knocked.
   // Over knock (m/s) a dog's bowled over, over bowl a sheep flies; irk: a ram takes it personally; scare: × courage off a coyote;
@@ -1139,7 +1140,8 @@ const T = {
     tug: { base: 2, back: 1.5, tap: 2.5, tapT: 0.4, tired: 0.5, yank: 5, tapCost: 0.012, backDrain: 0.05, win: 3, slack: 0.97, lose: 7, stun: 0.6, cd: 1.5, min: 0.15,
       beat: { T: 0.8, win: 0.14, gap: 0.35, k: 2.2, yank: 1.6, off: 2.5 }, team: { win: 0.22, k: 1.4 }, dig: { s: 6, regen: 1 }, row: { on: 0.7, off: 0.3 },
       give: { toward: 0.5, t: 0.5, stum: 0.8, k: 0.15, cd: 2.5, next: 0.6 },
-      hank: { r: 3, take: 1.1, want: 8, base: 4.5, back: 1.5, heave: 2.2, beats: 1, heaveT: 0.4, yank: 2.5, walk: 0.9, tire: 8, tireR: 0.04, tireMin: 0.5, again: 6 } } },
+      hank: { r: 3, take: 1.1, want: 8, base: 4.5, back: 1.5, heave: 2.2, beats: 1, heaveT: 0.4, yank: 2.5, walk: 0.9, tire: 8, tireR: 0.04, tireMin: 0.5, again: 6 } },
+    mark: { far: 35, near: 12 } },
   // CARRY SWING (drawing only): what's in a dog's mouth hangs on a pendulum L m long; damp /s; clonks off the chest past
   // back rad (bounce kept, clonk rad/s for a sound), fwd/side as far as it goes; kick: a held animal's wriggles; jolt: the head
   // FUR (drawing only; lite: no shells, set when a machine's too slow (auto)): `n` shells over each coat part, each a little further out (len, body space; per coat: dogShape) and combed back,
@@ -11970,6 +11972,28 @@ function hankRopeEnd(R) {
 }
 // the man on it, if any: HANK or the VAGABOND (never both: each keeps off a rope the other has or wants)
 function ropeNpc(R) { return HANK.rope === R ? HANK : VAG.rope === R ? VAG : R.llama || R.wild || R.champ || null; }   // (WILD RAMS: round his horns)   // (LLAMAS: on its halter; TRIALS: the champion)
+// SHARED HOOK: e (HANK, the VAGABOND, a llama, a wild ram) free to take a rope a dog brings it, whichever rope. The host's sim; guests read e.rok (sent)
+function ropeFree(e) {
+  if (e === HANK) return hankRopeFree() && !e.ropeWant && !e.rope && G.time >= (e.ropeAgain || 0);
+  if (e === VAG) return vagFree() && !e.ropeWant && !e.rope && G.time >= (e.ropeAgain || 0) && !e.out && !e.bone;   // (his wares out, a stick in his hand: not now)
+  if (e.isLlama) return !e.tame && !!e.grown && !(e.waryH > 0) && llamaFree(e) && e.state !== 'mate' && e.state !== 'bolt' && e.state !== 'spit';   // LLAMAS: a grown wild one, not wary
+  if (e.isWild) return e.kind === 'wild' && !e.off && !(e.waryH > 0) && !e.hop && !(e.state === 'flee' && e.fast) && e.state !== 'tug' && e.state !== 'led';   // WILD RAMS (not the castaway: he follows)
+  return false;
+}
+// SHARED HOOK: what rope R in dog d's jaws does with e: 0 nothing, 1 it would (d closer), 2 it takes it (in reach; HANK, the VAGABOND: on his way to it).
+// The game asks it (hankRope, vagRope, llamaCatch, wildCatch), and so do the marks (ropeMarks): they can't disagree
+function ropeTakes(e, R, d) {
+  if (!e || !R || !d || d.holding !== R || !(d.ropeI >= 0) || R.tug || ropeNpc(R) || R.trial && TRIAL.ev) return 0;   // (a loose rope: nobody else on it; TRIALS: not in an event)
+  const g = NET.role === 'guest';
+  if (e === HANK || e === VAG) {
+    const want = o => g ? o.rw : o.ropeWant ? o.ropeWant.i : -1;
+    if (want(e) === R.i) return 2;   // on his way to its far end
+    if (want(e === HANK ? VAG : HANK) === R.i || !g && hankRopeEnd(R) < 0) return 0;   // (the other one's after it; no end clear of the dogs)
+  }
+  if (!(g ? e.rok : ropeFree(e))) return 0;
+  const r = e === HANK ? T.rope.tug.hank.r : e === VAG ? T.vag.tug.r : e.isLlama ? T.llama.catchR : T.wild.catchR;
+  return Math.hypot(e.x - d.x, e.z - d.z) < r ? 2 : 1;
+}
 // in updateRopes, each rope: on it (still free to play?), on his way to it, or a dog bringing it to him
 function hankRope(R) {
   if (R.llama || R.wild || R.champ || R.trial && TRIAL.ev) return;   // LLAMAS: not with a llama on it (WILD RAMS: a ram; TRIALS: the trial rope in an event)
@@ -11985,8 +12009,7 @@ function hankRope(R) {
     }
     return;
   }
-  if (hk.ropeWant || hk.rope || R.tug || !R.holders.length || G.time < (hk.ropeAgain || 0) || VAG.ropeWant === R || VAG.rope === R) return;   // (VAGABOND: his)
-  if (!R.holders.some(d => Math.hypot(d.x - hk.x, d.z - hk.z) < K.r) || hankRopeEnd(R) < 0 || !hankRopeFree()) return;
+  if (!R.holders.some(d => ropeTakes(hk, R, d) === 2)) return;   // (free, a dog in reach with it; VAGABOND: not his)
   hk.ropeWant = R; hk.ropeWantT = G.time + K.want; hk.ropeEnd = hankRopeEnd(R); hk.goal = null;
   hank(null, pick(["A tug, is it?", "Oho! Gie's that!"]), { force: true });
 }
@@ -12109,9 +12132,11 @@ function syncRopes(dt) {
 }
 onSync(syncRopes, 150);   // ROPES: the tube through its nodes, the tug's rag and lines
 // the overlay: near a rope, the grab key on it; in a tug, the heave key over the knot, jumping on the beat
+// this screen's own dog: its player (for the keys); null: a friend's
+const ropeMine = d => { if (NET.role === 'guest') { const L = d.player && netLocalOf(d.player.slot); return L ? { kind: L.kind || 'pad' } : null; } return d.player && d.player.kind !== 'net' ? d.player : null; };
 function drawRopeOverlay() {
   if (G.mode !== 'play') return;
-  const mine = d => { if (NET.role === 'guest') { const L = d.player && netLocalOf(d.player.slot); return L ? { kind: L.kind || 'pad' } : null; } return d.player && d.player.kind !== 'net' ? d.player : null; }, now = performance.now();   // this screen's own dog: its player (for the keys)
+  const mine = ropeMine, now = performance.now();
   for (const R of ROPES) {
     if (R.tug) {
       const d = G.dogs.find(d => d.holding === R && mine(d)); if (!d) continue;
@@ -12134,8 +12159,98 @@ function drawRopeOverlay() {
     }
   }
 }
+// ---------------- MARKS (drawing only): a dog of this screen's with a loose rope: a mark over what near by it'd do something with
+// (ropeTakes), locked on in reach; taken: it snaps shut. A cued rope (nobody on it): ✊ me, for a dog with its mouth free ----------------
+// SHARED HOOK: R.cue (truthy: ✊ me). Its owner sets and clears it (sent: NET_TYPES.rope)
+const ROPE_MARK = new Map();   // what's marked → { a: shown, k: locked (eased), locked, lockAt, gone (taken: when), R, kind }
+const ropeKind = e => e === HANK ? 'hank' : e === VAG ? 'vag' : e.isLlama ? 'llama' : e.isWild ? 'wild' : e.isRope ? 'cue' : '';
+// the marks now: [{ kind ('hank' 'vag' 'llama' 'wild'; 'cue': e is the rope), e, d (whose), R, dist, locked }]
+function ropeMarks() {
+  const K = T.rope.mark, out = [];
+  if (G.mode !== 'play') return out;
+  for (const d of G.dogs) {
+    const R = d.holding; if (!R || !R.isRope || !ropeMine(d)) continue;
+    for (const e of [HANK, VAG, ...LLAMAS, ...WILDS]) {
+      const dist = Math.hypot(e.x - d.x, e.z - d.z), k = dist <= K.far ? ropeTakes(e, R, d) : 0; if (!k) continue;
+      const o = out.find(m => m.e === e), m = { kind: ropeKind(e), e, d, R, dist, locked: k === 2 };
+      if (!o) out.push(m); else if (m.locked > o.locked || m.locked === o.locked && dist < o.dist) Object.assign(o, m);   // (two of ours: the nearer, locked first)
+    }
+  }
+  for (const R of ROPES) {
+    if (!R.cue || ropeNpc(R) || G.dogs.some(o => o.holding === R)) continue;
+    let m = null;
+    for (const d of G.dogs) {
+      if (!ropeMine(d) || d.holding || bucketOf(d) || d.heldBy) continue;
+      const dist = Math.hypot(R.cx - d.x, R.cz - d.z); if (dist <= K.far && (!m || dist < m.dist)) m = { kind: 'cue', e: R, d, R, dist, locked: false };
+    }
+    if (m) out.push(m);
+  }
+  return out;
+}
+const RMARK_BOX = { hank: [1, 1], vag: [1, 1], llama: [1.3, 0.95], wild: [0.72, 0.72] };   // where on it (m up), how big (half, m)
+function drawRopeMarks(dt) {
+  if (G.mode !== 'play') { ROPE_MARK.clear(); return; }
+  const K = T.rope.mark, t = performance.now() / 1000, now = ropeMarks(), seen = new Set();
+  for (const m of now) {
+    let s = ROPE_MARK.get(m.e); if (!s) ROPE_MARK.set(m.e, s = { a: 0, k: 0, locked: false, lockAt: -9, gone: 0 });
+    if (m.locked && !s.locked) { if (t - s.lockAt > 1) Sound.chime([0, 7], 1175, 0.05, 0.045); s.lockAt = t; }   // locked on: a soft tick
+    Object.assign(s, { R: m.R, kind: m.kind, locked: m.locked, want: m.locked ? 1 : clamp((K.far - m.dist) / (K.far - K.near), 0, 1), gone: 0 }); seen.add(m.e);
+  }
+  for (const [e, s] of ROPE_MARK) {
+    if (!seen.has(e) && s.want > 0) {   // off: taken (it's on the rope: snaps shut), else it fades
+      if (s.kind !== 'cue' && ropeNpc(s.R) === e) { if (!s.locked && t - s.lockAt > 1) Sound.chime([0, 7], 1175, 0.05, 0.045); s.gone = t; s.locked = true; }
+      else s.locked = false;
+      s.want = 0;
+    }
+    s.a += ((s.gone ? 1 : s.want) - s.a) * Math.min(1, dt * 8); s.k += ((s.locked ? 1 : 0) - s.k) * Math.min(1, dt * 12);
+    const f = s.gone ? (t - s.gone) / 0.45 : 0;
+    if (f >= 1 || !s.gone && !s.want && s.a < 0.02) { ROPE_MARK.delete(e); continue; }
+    if (s.kind === 'cue') ropeCueDraw(e, s.a, t); else ropeMarkDraw(e, s, t, f);
+  }
+}
+// the reticle: four corners round it, a 🪢 badge by it bobbing; locked: pinched in, bright, pulsing, a ring (one flies out as it locks);
+// f: taken (0…1), it snaps shut. (The 🪢 at its side: a man's bubble's over his head)
+function ropeMarkDraw(e, s, t, f) {
+  const [up, half] = RMARK_BOX[s.kind] || RMARK_BOX.hank, y = (e === HANK || e === VAG) && Number.isFinite(e.y) ? e.y : groundY(e.x, e.z) + (e.hopY || 0);
+  const [px, py, pz] = proj(e.x, y + up, e.z), q = proj(e.x, y + up + half, e.z); if (pz > 1) return;
+  const r = clamp(Math.abs(py - q[1]) * 1.1, 18, 70); if (px < -r * 2 || px > W + r * 2 || py < -r * 2 || py > H + r * 2) return;   // (on screen only)
+  const k = s.k, beat = Math.sin(t * 11), pulse = 1 + k * 0.06 * beat, c = (r * (1.4 - 0.35 * k) + (1 - k) * 2.5 * Math.sin(t * 3)) * pulse * (1 - 0.3 * f), len = c * 0.42;
+  const a = s.a * (1 - f), ink = 'rgba(27,20,12,.75)', since = t - s.lockAt;
+  const ring = (rr, w, col, al) => { ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.lineWidth = w + 3; ctx.strokeStyle = 'rgba(27,20,12,.4)'; ctx.stroke(); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  ctx.save(); ctx.translate(px, py); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (k > 0.05) ring(c * 1.25, 3.5, '#ffe9a0', a * k * (0.8 + 0.2 * beat));   // locked: a ring, pulsing
+  if (s.locked && since < 0.4) ring(c * (1.25 + 1.3 * since / 0.4), 4 * (1 - since / 0.4) + 1, '#ffd36b', s.a * (1 - since / 0.4));   // locking: one flies out
+  if (f > 0) ring(c * (1.25 + f), 4 * (1 - f) + 1, '#ffd36b', 1 - f);   // taken
+  ctx.globalAlpha = a; if (k > 0.05) { ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 12 * k; }
+  ctx.beginPath();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(sx * c, sy * (c - len)); ctx.lineTo(sx * c, sy * c); ctx.lineTo(sx * (c - len), sy * c); }
+  ctx.strokeStyle = ink; ctx.lineWidth = 6 + 2 * k; ctx.stroke();
+  ctx.strokeStyle = k > 0.5 ? '#fffbe6' : '#ffd36b'; ctx.lineWidth = 3 + 2 * k; ctx.stroke(); ctx.shadowBlur = 0;
+  const br = 13 + 3 * k, bx = c + br + 4, by = -c * 0.45 + Math.sin(t * 3.2) * 3 * (1 - k);
+  ctx.translate(bx, by); ctx.scale(pulse, pulse);
+  ctx.fillStyle = 'rgba(46,38,30,.9)'; ctx.beginPath(); ctx.arc(0, 0, br, 0, TAU); ctx.fill(); ctx.strokeStyle = k > 0.5 ? '#ffd36b' : 'rgba(255,248,232,.9)'; ctx.lineWidth = 2 + 1.5 * k; ctx.stroke();
+  ctx.font = `${Math.round(br * 1.25)}px Fredoka, sans-serif`; ctx.fillStyle = '#fff'; richText('🪢', 0, 1);
+  ctx.restore();
+}
+// a cued rope: ✊ me. A 🪢 over its coil, bobbing, a pointer down to it, a glint on it now and then
+function ropeCueDraw(R, a, t) {
+  const y = groundY(R.cx, R.cz), [px, py, pz] = proj(R.cx, y + 1.7, R.cz), g = proj(R.cx, y + 0.25, R.cz); if (pz > 1) return;
+  if (px < -40 || px > W + 40 || py < -60 || py > H + 40) return;
+  const bob = Math.sin(t * 5.5) * 5;
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(px, py + bob);
+  ctx.fillStyle = '#ffd36b'; ctx.strokeStyle = 'rgba(27,20,12,.85)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-9, 6); ctx.lineTo(9, 6); ctx.lineTo(0, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(46,38,30,.9)'; ctx.beginPath(); ctx.arc(0, -10, 15, 0, TAU); ctx.fill(); ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.font = '20px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; richText('🪢', 0, -10);
+  ctx.restore();
+  const w = (t * 0.8) % 1, gl = w < 0.25 ? Math.sin(w / 0.25 * Math.PI) : 0;   // the glint
+  if (gl > 0.01 && g[2] <= 1) {
+    const sz = 9 * gl; ctx.save(); ctx.globalAlpha = a * gl; ctx.translate(g[0] + 6, g[1] - 4); ctx.rotate(t * 2); ctx.fillStyle = '#fffbe6';
+    ctx.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? sz * 0.22 : sz, an = i / 8 * TAU; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+}
 expose(() => ({ ROPES, updateRopes, ropeSim, resetRopes, resetRope, ropeGrip, ropeMouth, tugStart, tugEnd, tugTap, tugSide, tugBeatOff, syncRopes, tryGrab, grabPick, releaseHold, shakeHold,
-  coyoteDazed, readInput }));   // ROPES, grab
+  coyoteDazed, readInput, ropeFree, ropeTakes, ropeMarks, ROPE_MARK }));   // ROPES, grab, MARKS
 
 // =====================================================================
 // BONES — dug up at a dig spot (T.dig.bone of the junk), a bone stays on
@@ -17608,6 +17723,7 @@ function drawOverlay(dt) {
   drawDigOverlay();      // DIG SPOTS: how far down a dog has dug
   drawBurrowOverlay();   // BURROWS: how far dug (or filled), 🕳 over an open one
   drawRopeOverlay();     // ROPES: grab it; in a tug, heave
+  drawRopeMarks(dt);     // ROPES: what a rope in its jaws would do (Hank, the vagabond, a wild llama or ram); a cued one
   drawBoneOverlay();     // BONES: grab it; throw it
   drawVendorOverlay();   // VENDOR: prices over the mats
   drawFishOverlay();     // FISHING: ✊ the rod, Ⓑ 🎣, the gauge, ❗, the fight, 🐟 ➜ 🥣
@@ -24803,8 +24919,7 @@ function vagRope(R) {
     }
     return;
   }
-  if (v.ropeWant || v.rope || R.tug || !R.holders.length || G.time < (v.ropeAgain || 0) || HANK.ropeWant === R || HANK.rope === R || v.out || v.bone) return;
-  if (!R.holders.some(d => !d.npc && Math.hypot(d.x - v.x, d.z - v.z) < K.r) || hankRopeEnd(R) < 0 || !vagFree()) return;
+  if (!R.holders.some(d => ropeTakes(v, R, d) === 2)) return;   // (ROPES: free, a dog in reach with it; not Hank's)
   v.ropeWant = R; v.ropeWantT = G.time + K.want; v.ropeEnd = hankRopeEnd(R);
   vagLine('tugAsk');
 }
@@ -25986,15 +26101,9 @@ function llamaBirth(f) {
 }
 // ---------------- CAPTURE: a rope brought up to it; the tug (as Hank's: hankTug moves it); won: led; to the flock: a guard ----------------
 function llamaCatch() {
-  const K = T.llama;
   for (const R of ROPES) {
-    if (R.tug || R.llama || ropeNpc(R)) continue;
     const d = G.dogs.find(o => o.holding === R && o.ropeI >= 0); if (!d) continue;
-    for (const L of LLAMAS) {
-      if (L.tame || !L.grown || L.waryH > 0 || !llamaFree(L) || L.state === 'mate' || L.state === 'bolt' || L.state === 'spit') continue;
-      if (Math.abs(L.x - d.x) > K.catchR + 1 || Math.abs(L.z - d.z) > K.catchR + 1 || Math.hypot(L.x - d.x, L.z - d.z) > K.catchR) continue;
-      if (llamaRope(L, R, d)) break;
-    }
+    for (const L of LLAMAS) if (ropeTakes(L, R, d) === 2 && llamaRope(L, R, d)) break;   // (ROPES: a grown wild one, not wary, free; within catchR)
   }
 }
 // its halter on the rope a little past the dog's grip (the rest of it trails): the knot starts on a near-taut rope
@@ -26966,15 +27075,9 @@ function wildFound(W) {
 }
 // ---------------- CAPTURE (a llama's way): a rope brought up to him; the tug (hankTug moves him); won: led; to the flock: one of them ----------------
 function wildCatch() {
-  const K = T.wild;
   for (const R of ROPES) {
-    if (R.tug || ropeNpc(R)) continue;
     const d = G.dogs.find(o => o.holding === R && o.ropeI >= 0); if (!d) continue;
-    for (const W of WILDS) {
-      if (W.kind !== 'wild' || W.off || W.waryH > 0 || W.hop || W.state === 'flee' && W.fast || W.state === 'tug' || W.state === 'led') continue;
-      if (Math.abs(W.x - d.x) > K.catchR + 1 || Math.abs(W.z - d.z) > K.catchR + 1 || Math.hypot(W.x - d.x, W.z - d.z) > K.catchR) continue;
-      if (wildRope(W, R, d)) break;
-    }
+    for (const W of WILDS) if (ropeTakes(W, R, d) === 2 && wildRope(W, R, d)) break;   // (ROPES: a wild one, not wary, not off; within catchR)
   }
 }
 // round his horns, a little past the dog's grip (the rest of it trails): a near-taut rope to start
@@ -31412,14 +31515,16 @@ const NET_TYPES = {
   rope: {   // ROPES: where its nodes lie (2 cm steps off its coil's spot; guests ease to them), the tug of war (where it started)
     tag: 'R', all: () => ROPES, id: R => R.i, static: true,
     fields: { pts: { c: 's', get: R => ropeEnc(R), set: (R, v) => ropeDec(R, v) },
-      tug: { c: 'j', get: R => R.tug ? R.tug.net : null, set: (R, v) => { R.tug = v && typeof v === 'object' ? Object.assign({ off: 0, net: v }, v) : null; } } },
+      tug: { c: 'j', get: R => R.tug ? R.tug.net : null, set: (R, v) => { R.tug = v && typeof v === 'object' ? Object.assign({ off: 0, net: v }, v) : null; } },
+      cue: 'b' },   // (MARKS: its owner's ✊ me)
   },
   llama: {   // LLAMAS: where, what it's at; its sex, age (size), coat, fleece; ours (1 led, 2 a guard); on a rope (which, where), held, flying
     tag: 'l', all: () => LLAMAS, id: L => L.nid || (L.nid = ++NET.nid),
     fields: { x: 'p', z: 'p', vx: .1, vz: .1, yaw: 'a', state: 's', sex: 's', age: .01, coat: 'i', look: 'i', wool: .02, tame: 'i', hopY: .02, tugK: .05,
       rp: { c: 'i', get: L => L.rope ? L.rope.i : -1, set: (L, v) => netLlamaRope(L, v) }, ropeI: 'i', heldBy: '@dog', ...NET_AIR,
       grabbed: { c: 's', get: L => netRefStr(L.grabbed), set: (L, v) => { L.grabbed = netRefFind(v); } },   // (PREY: a coyote 'c…', a cougar 'Q…')
-      name: 's', wear: { c: 's', get: L => llamaWearStr(L), set: (L, v) => { L.wear = llamaWearOf(v); } }, greens: .05, salt: 'i', cold: .02, nag: .05 },   // LLAMA WARDROBE, PACK, COLD, nagged (ears back)
+      name: 's', wear: { c: 's', get: L => llamaWearStr(L), set: (L, v) => { L.wear = llamaWearOf(v); } }, greens: .05, salt: 'i', cold: .02, nag: .05,   // LLAMA WARDROBE, PACK, COLD, nagged (ears back)
+      rok: { c: 'b', get: ropeFree } },   // ROPES: a rope brought up to it goes on (MARKS)
     make: (id, f) => netGuestLlama(id, f), kill: L => llamaRemove(L), animate: (L, dt) => netAnimLlama(L, dt),
   },
   fold: { tag: 'm', one: () => FOLD_NET, fields: { b: { c: 's', get: () => foldNetOut(), set: (o, v) => foldNetIn(v) } } },   // RAM FOLDS: which camp pens have one (in order: pens' indices agree)
@@ -31432,7 +31537,7 @@ const NET_TYPES = {
   wild: {   // WILD RAMS: where, what he's at, on a rope (which, where), the castaway's off while she's not at his island
     tag: 'z', all: () => WILDS, id: W => W.nid || (W.nid = ++NET.nid),
     fields: { x: 'p', z: 'p', vx: .1, vz: .1, yaw: 'a', state: 's', kind: 's', isle: 'i', name: 's', wool: 's', off: 'b', hopY: .02, tugK: .05, stumble: .05,
-      rp: { c: 'i', get: W => W.rope ? W.rope.i : -1, set: (W, v) => netWildRope(W, v) }, ropeI: 'i' },
+      rp: { c: 'i', get: W => W.rope ? W.rope.i : -1, set: (W, v) => netWildRope(W, v) }, ropeI: 'i', rok: { c: 'b', get: ropeFree } },   // (ROPES: a rope brought up to him goes on: MARKS)
     make: (id, f) => netGuestWild(id, f), kill: W => wildRemove(W), animate: (W, dt) => netAnimWild(W, dt),
   },
   herd: {   // DUCKS (and the TRIALS' sheep and ducks): where, what at, held, up in the air; its looks (LIFE: its age, a drake)
@@ -31510,7 +31615,8 @@ const NET_TYPES = {
     tag: 'V', one: () => VAG,
     fields: { x: 'p', z: 'p', yaw: 'a', st: 's', mode: 's', stumble: .05, heldBy: '@dog', seen: 'b', griev: 'i', good: 'i', sel: { c: 'i', get: () => VSTALL.sel, set: (o, v) => { VSTALL.sel = v; } },
       out: 'b', lay: { c: 'j', get: v => v.lay, set: (v, L) => { if (JSON.stringify(L) !== JSON.stringify(v.lay)) vagPlaceMats(L); } },
-      rope: { c: 'i', get: v => v.rope ? v.rope.i : -1, set: (v, i) => { v.rope = i >= 0 ? ROPES[i] || null : null; } }, ropeI: 'i' },
+      rope: { c: 'i', get: v => v.rope ? v.rope.i : -1, set: (v, i) => { v.rope = i >= 0 ? ROPES[i] || null : null; } }, ropeI: 'i',
+      rok: { c: 'b', get: ropeFree }, rw: { c: 'i', get: v => v.ropeWant ? v.ropeWant.i : -1 } },   // ROPES: free to play, the rope he's after (MARKS)
     animate: v => { v.y = vagY(v.x, v.z); },
   },
   apple: {   // APPLES: on the tree, on the ground (where; falling from when it changed), in a dog's mouth, flying, eaten
@@ -31544,6 +31650,7 @@ const NET_TYPES = {
       clippers: 'b', shearing: 'b', lift: .02,   // shearing: has his clippers, clipping a sheep, over a fence
       meds: 'j', shovel: 'b', tending: 'b', digging: 'b', building: 'b',
       rope: { c: 'i', get: hk => hk.rope ? hk.rope.i : -1, set: (hk, v) => { hk.rope = v >= 0 ? ROPES[v] || null : null; } }, ropeI: 'i',   // ROPES: the rope he's tugging, his grip   // VET: his stock, his shovel, at a patient, digging a grave (REMAINS: building a cemetery)
+      rok: { c: 'b', get: ropeFree }, rw: { c: 'i', get: hk => hk.ropeWant ? hk.ropeWant.i : -1 },   // ROPES: free to play, the rope he's after (MARKS)
       trunks: 'b', swim: 'b', cpr: 'b',   // RESCUE: in his swim trunks, swimming, bringing a dog round
       lighting: 'b', slide: { c: 's', get: hk => hk.slide ? hk.slide.kind : '', set: (hk, v) => { hk.slide = v ? (hk.slide && hk.slide.kind === v ? hk.slide : { kind: v, t: 0, spin: 1 }) : null; } },   // MOUNTAIN PASS: lighting a fire; sliding, rolling;
       airOn: { c: 'b', get: hk => !!hk.air, set: (hk, v) => { hk.air = v ? hk.air || { h: 0, vy: 0, t: 0, spin: 0 } : null; } }, ah: { c: .02, get: hk => hk.air ? hk.y - hankY(hk.x, hk.z) : 0 }, aspin: { c: 'a', get: hk => hk.air ? hk.air.spin : 0 } },   // ...knocked flying

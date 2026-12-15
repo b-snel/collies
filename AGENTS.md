@@ -92,7 +92,7 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
 - BONK SPOTS
 - MUDDY DOGS
 - RATTLESNAKES
-- ROPES (+ TUG OF WAR)
+- ROPES (+ TUG OF WAR, MARKS)
 - BONES
 - NAVIGATION
 - COYOTES (+ BURROWS)
@@ -220,6 +220,9 @@ A new feature registers itself in its own section: its reset `onReset`, its draw
 - `p.off` / `r.off` / `sp.off` (an island's things while she's not there)
 - `sp.chest`
 - `e.npc` (HANK, VAG: a man on a rope; `ropeNpc(R)`, `hankTug(R, dt, beat, hk)`, `hankTugEnd(R, won, ax, az, hk)`; LLAMAS `R.llama`, WILD RAMS `R.wild`)
+- `ropeTakes(e, R, d)` (rope R in dog d's jaws, e Hank, VAG, a wild llama or ram: 0 nothing, 1 would, 2 takes it; the game's checks and the marks both ask it),
+  `ropeFree(e)` (its half that's the same for any rope; guests: `e.rok`)
+- `R.cue` (a rope's ✊ me mark while nobody has it: its owner sets and clears it)
 - `VAG.mode` ('land' | 'sea' | 'away'; 'sea': `VAG.seaStep(dt, dtH)` runs him)
 - `vagAt(x, z, yaw)`
 - `vagHide()`
