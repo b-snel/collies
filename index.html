@@ -19891,39 +19891,51 @@ function barnRender(dt = 1 / 60) {
   if (B.tab === 'llamas' && B.llamaM) { const t = performance.now() / 1000; B.llamaM.head.rotation.y = Math.sin(t * 0.6) * 0.3; B.llamaM.ears.forEach((e, i) => { e.rotation.x = -0.05 + Math.max(0, Math.sin(t * 2.3 + i)) ** 8 * 0.3; e.rotation.z = (i ? -1 : 1) * 0.16; }); B.llamaM.eyes.scale.y = (t * 0.7) % 3 < 0.06 ? 0.15 : 1; }   // ears twitch, it blinks
   if (B.tab === 'dogs' && B.dogTail) B.dogTail.rotation.y = Math.sin(performance.now() / 110) * 0.5;   // a happy wag
   if (B.tab === 'dogs' && B.dogM) hairStep(B.dogM, Math.min(dt, 0.05), 0);   // HAIR: it swings as the turntable turns and the head bobs
+  if (B.tab === 'dogs') thumbPump();   // DOG THUMBS (in a corner of this canvas, before the turntable's drawn over it)
   B.r.render(B.sc, B.cam);
-  if (B.tab === 'dogs') thumbPump();   // DOG THUMBS
 }
-// DOG THUMBS: each dog's portrait for its card, rendered once per look on a small renderer of its own (one a frame), kept as an image
-const THUMB = { r: null, cache: new Map(), queue: [], bq: [] };   // (queue: the dog cards, first; bq: the breed picker's)
+// DOG THUMBS: each dog's portrait for its card, rendered once per look (one a frame) by the barn's renderer in a corner of its canvas,
+// copied out and made a PNG off the main thread (toBlob), kept as an image. (Was a renderer of its own: a third WebGL context, its own
+// shaders, and toDataURL: ~200 ms a portrait)
+const THUMB = { sc: null, cache: new Map(), pend: new Set(), queue: [], bq: [] };   // (queue: the dog cards, first; bq: the breed picker's; pend: being made a PNG)
 const dogThumbKey = L => [L.breed, dogHair(L), L.coat, L.collar, L.hat, ...[...L.acc].sort()].join('|');
 function dogThumb(L, Q = THUMB.queue) {
   const k = dogThumbKey(L), u = THUMB.cache.get(k); if (u) return u;
-  if (!Q.some(q => q.k === k)) Q.push({ k, L: { ...L, acc: [...L.acc] } });
+  if (!THUMB.pend.has(k) && !Q.some(q => q.k === k)) Q.push({ k, L: { ...L, acc: [...L.acc] } });
   return null;
 }
 function thumbStage() {
-  if (THUMB.r) return THUMB;
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(150, 150, false);
-  const sc = new THREE.Scene();
+  if (THUMB.sc) return THUMB;
+  const sc = new THREE.Scene();   // (the barn's lights, brighter: the same shaders)
   sc.add(new THREE.HemisphereLight('#fff4e0', '#6a5638', 1.2));
   const key = new THREE.DirectionalLight('#fff1d8', 2.3); key.position.set(3, 6, 5); sc.add(key);
   const rim = new THREE.DirectionalLight('#c8dcff', 1.1); rim.position.set(-4, 3, -4); sc.add(rim);
   const outline = OUTLINE.clone(); outline.uniforms.uW.value = 2.6; outline.uniforms.uRes.value.set(300, 300);
-  Object.assign(THUMB, { r, sc, outline, cam: new THREE.PerspectiveCamera(26, 1, 0.1, 60) });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 300;
+  Object.assign(THUMB, { sc, outline, cam: new THREE.PerspectiveCamera(26, 1, 0.1, 60), cv, cx: cv.getContext('2d'), vp: new THREE.Vector4() });
   return THUMB;
 }
-function thumbPump() {   // (the barn's frame: one portrait at most)
-  const q = THUMB.queue.shift() || THUMB.bq.shift(); if (!q || THUMB.cache.has(q.k)) return;
+function thumbPump() {   // (the barn's frame, before its turntable: one portrait at most)
+  const q = THUMB.queue.shift() || THUMB.bq.shift(), r = BARN.r; if (!q || !r || THUMB.cache.has(q.k) || THUMB.pend.has(q.k)) return;
   const T2 = thumbStage(), M = buildDog(q.L, (par, geo, mat = MAT.vc) => {
     const m = new THREE.Mesh(geo, mat); par.add(m); const o = new THREE.Mesh(outlineGeo(geo), T2.outline); m.add(o); return m; });
   M.root.rotation.y = -0.55; M.tail.rotation.x = 0.25; M.head.rotation.set(0.08, -0.25, 0); T2.sc.add(M.root);
   const box = new THREE.Box3().setFromObject(M.root), c = box.getCenter(new THREE.Vector3()), R = box.getSize(new THREE.Vector3()).length() / 2;
   T2.cam.position.set(c.x, c.y + R * 0.55, c.z + R * 2.55); T2.cam.lookAt(c.x, c.y + R * 0.02, c.z);
-  T2.r.render(T2.sc, T2.cam); const url = T2.r.domElement.toDataURL('image/png');
+  // the bottom left square of the barn's canvas (300 px, or as much as it has), outlined for that size, copied out at once
+  const cv = r.domElement, pr = r.getPixelRatio(), n = Math.min(300, cv.width, cv.height), was = r.getViewport(new THREE.Vector4());
+  r.setViewport(0, 0, n / pr, n / pr); r.setScissor(0, 0, n / pr, n / pr); r.setScissorTest(true); r.getCurrentViewport(T2.vp);
+  const s = T2.vp.z; T2.outline.uniforms.uRes.value.set(s, s); T2.outline.uniforms.uW.value = 2.6 * s / 300;
+  r.render(T2.sc, T2.cam);
+  T2.cx.clearRect(0, 0, 300, 300); T2.cx.drawImage(cv, 0, cv.height - s, s, s, 0, 0, 300, 300);
+  r.setScissorTest(false); r.setViewport(was);
   T2.sc.remove(M.root); M.root.traverse(o => { if (o.geometry && o.material !== T2.outline) o.geometry.dispose(); });
-  THUMB.cache.set(q.k, url);
-  document.querySelectorAll('#barn img[data-key]').forEach(img => { if (img.dataset.key === q.k) { img.src = url; img.parentNode.classList.remove('wait'); thumbPop(img); } });
+  THUMB.pend.add(q.k);
+  T2.cv.toBlob(b => {
+    THUMB.pend.delete(q.k); if (!b) return;
+    const url = URL.createObjectURL(b); THUMB.cache.set(q.k, url);
+    document.querySelectorAll('#barn img[data-key]').forEach(img => { if (img.dataset.key === q.k) { img.src = url; img.parentNode.classList.remove('wait'); thumbPop(img); } });
+  }, 'image/png');
 }
 function thumbPop(img) { img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop'); }
 // pick a dog: its card squashes and hops, sparks fly, it barks; the one on the turntable hops and spins (barnRender)
@@ -33543,10 +33555,21 @@ function warmShaders() {
   (function slice() {
     const t = performance.now();
     while (todo.length && performance.now() - t < 6) { const o = todo.shift(); if (o.parent === scene) renderer.compile(o, camera, scene); }
-    if (todo.length) setTimeout(slice, 20);
+    setTimeout(todo.length ? slice : barnWarm, 20);
   })();
 }
 if (!SIM) setTimeout(warmShaders, 1500);
+// then the barn's (its canvas is a WebGL context of its own): set up, a dog and a sheep compiled on its turntable, P1's portrait made,
+// so its first open makes none of them
+function barnWarm() {
+  if (BARN.r || BARN.open) return;
+  try { barnStage(); } catch (e) { return; }
+  const B = BARN, g = new THREE.Group(), L = dogLook(0);
+  g.add(buildDog(L, (par, geo, mat = MAT.vc) => barnPart(par, geo, mat)).root);
+  barnPart(g, SHEEP_GEO.body, B.bodyMat); barnPart(g, SHEEP_GEO.head, B.headMat);
+  B.stand.add(g); const done = B.r.compileAsync(B.sc, B.cam); B.stand.remove(g);
+  done.then(() => { if (B.open) return; dogThumb(L); B.r.setSize(300, 300, false); thumbPump(); }).catch(() => {});
+}
 // installable + offline after the first visit (not on file:// or under test)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !SIM && !/localhost|127\.0\.0\.1/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
