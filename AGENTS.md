@@ -55,8 +55,8 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
   (`worker.js`: Cloudflare TURN, `TURN_KEY_ID` in `wrangler.jsonc`, secret `TURN_KEY_TOKEN`; open `/turn` to check), else PeerJS's free one;
   `?relay`: relayed only (does the relay work?). 🌐 chip's tooltip: direct / relayed, ping.
 - Mobile: landscape. Touch → floating stick (light push = creep) + 📣 💥 ✊
-  💤 ⚡ buttons (`TOUCH`, player `kind: 'touch'`), short `TOUCH_HINTS`,
-  rotate prompt in portrait. Compact HUD under 520 px tall (icons, no
+  💤 ⚡ buttons (`TOUCH`, player `kind: 'touch'`; ✊ ⚡ 💤 a tap latches, docs/ui.md), short `TOUCH_HINTS`,
+  rotate prompt in portrait (📱 "Turn sideways"). Compact HUD under 520 px tall (icons, no
   labels). `?touch` forces it.
 - Hybrid co-op: both screens can have a sofa. On a guest, a second person
   joins with Ⓐ on another controller and gets their own dog. 4 dogs in all.
@@ -344,7 +344,7 @@ A change to a system updates its file (a new system: a new file + its line here)
 - `docs/land.md`: dig spots, brambles, bonk spots (cast, mud, balker, apples).
 - `docs/water.md`: streams, the river, open water, swimming, sand, the launcher chute.
 - `docs/ropes.md`: ropes, tug of war, Hank's tug.
-- `docs/ui.md`: map, menus, barn, dawn report, end screen.
+- `docs/ui.md`: map, touch, menus, barn, dawn report, end screen.
 - `docs/ambience.md`: the sound of each leg (`AMB`, `ambMix`).
 - `docs/vagabond.md`: the vagabond (trading, mood, at sea), the Trading Post.
 - `docs/trials.md`: the sheepdog trials: the ring, the events, faults, rivals, Hank, the prizes, the keg, HUD.
@@ -374,6 +374,8 @@ Plain symbols stay text (→ ✔ ✖ ★ ♥ Ⓐ).
 - Sound params that move: ease them (`setTargetAtTime`), never `.value =` every frame (zipper buzz).
 - DOM styles that move: write them only when they change (`will-change` them): a restyle every frame starves the game loop.
 - Fixed light count, so shaders never recompile.
+- A heavy loop at the module's top level runs unoptimized (V8, ~10× slower): put it in a function (`(() => { … })();`). World gen's are (`world-test`).
+- Speed: `RES` (MAIN LOOP) drops the pixel ratio when slow (2× → 1×; under 1× only while it's the GPU); `warmShaders` compiles every material behind the title (once it's drawn), then `barnWarm` the barn's; `setOpaqueSort` keeps a material's instanced and plain draws together. `?debug`'s FPS line: fps, ms JS a frame, ×pixel ratio, draw calls.
 - Grass/depth `DataTexture`s need `unpackAlignment = 1`.
 - Every three.js geometry, material or object made takes a `Math.random()` (its uuid): a feature that's off in `?sim` makes its own lazily (first use), so seeded runs keep their dice (LLAMAS: `spitGeo`, `llamaHalterGeo`, `llamaGear`; MUDDY DOGS: `paws`, coat copies, flies), or on its own dice (`ownDice`: the vagabond's 🧪 mat; THE ICE CAVE's block, then `CAVE_DICE` draws for what it replaced). Anything that draws each step (the goats looking about: `goatDice`, though they're gone) too: take none away. Else the seeded tests all move.
 - `CACHE` in `sw.js`: `build.js` names it from a hash of the site. Never bump it by hand.

@@ -75,6 +75,9 @@
   #tutSkip { pointer-events:auto; cursor:pointer; font:inherit; font-size:12px; color:#6a5a3a; background:rgba(27,26,34,.08); border:1.5px solid rgba(27,26,34,.25); border-radius:9px; padding:0 7px; margin-left:6px; }
   #tutSkip:hover { background:rgba(27,26,34,.16); }
   #tut:not(.show) #tutSkip { pointer-events:none; }
+  #tut.show { pointer-events:auto; cursor:pointer; } #tut { will-change:opacity; }   /* a tap folds it to its top line, again unfolds */
+  #tut.fold .tutStep { display:none; } #tut.fold .tutTop { margin-bottom:0; }
+  #tut.show.dim { opacity:.3; }   /* a dog behind it: see through */
   body.tut #compass { display:none; } body.tut:not(.touch) #tut { bottom:48px; }   /* (nowhere to go yet: the card sits where the compass was) */
   #tutFade { position:fixed; inset:0; pointer-events:none; background:#0b0f24; opacity:0; will-change:opacity; }
   #toasts { position:absolute; top:84px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
@@ -538,12 +541,14 @@
   .tb { position:absolute; width:58px; height:58px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:26px; line-height:1;
     background:rgba(27,26,40,.55); border:3px solid rgba(255,248,232,.8); box-shadow:0 3px 0 rgba(0,0,0,.35); touch-action:none; }
   .tb.on { background:rgba(255,211,107,.85); transform:scale(.92); }
+  .tb.lock { background:rgba(255,211,107,.85); box-shadow:0 0 0 4px rgba(255,211,107,.4), 0 3px 0 rgba(0,0,0,.35); }   /* latched: a tap again lets go */
   .tb.big { width:74px; height:74px; font-size:34px; }
   #tBtns { position:absolute; right:calc(env(safe-area-inset-right) + 12px); bottom:12px; width:220px; height:200px; }
   #tSys { position:absolute; right:calc(env(safe-area-inset-right) + 220px); top:8px; display:flex; gap:8px; }   /* left of #needs (JS) */
   @media (max-height:380px) { #tBtns { transform:scale(.8); transform-origin:100% 100%; } }
   #tSys .tb { position:static; width:42px; height:42px; font-size:20px; }
   #rotate { position:fixed; inset:0; z-index:9; background:#0d1633; color:var(--cream); align-items:center; justify-content:center; font-size:72px; }
+  #rotate { flex-direction:column; gap:18px; } #rotate small { font-size:22px; font-weight:700; }
   #rotate span { display:inline-block; animation:rot 1.6s ease-in-out infinite; }
   @keyframes rot { 0%, 30% { transform:rotate(0); } 60%, 100% { transform:rotate(-90deg); } }
   @media (orientation:portrait) { body.touch #rotate { display:flex; } }
@@ -556,7 +561,7 @@
   body.touch #title .press { font-size:56px; pointer-events:auto; }
   body.touch #titleExtras .tbtn small { display:none; }
   body.touch #hint { bottom:auto; top:64px; max-width:min(440px, 50vw); } body.touch.boss #hint { top:132px; }
-  body.touch #tut { bottom:auto; top:64px; max-width:min(440px, 50vw); font-size:16px; }
+  body.touch #tut { bottom:8px; max-width:max(260px, min(440px, 100vw - 2 * (env(safe-area-inset-right) + 240px))); font-size:16px; }   /* between the stick and the buttons, clear of the dog */
   @media (max-height:520px) {
     #ctlBar { display:none; }
     .panel { padding:3px 8px; border-width:2px; border-radius:12px; }
@@ -572,7 +577,7 @@
     #hint { font-size:14px; padding:6px 12px 8px; bottom:44px; border-width:2px; }
     body.touch #hint { top:84px; bottom:auto; } body.touch.boss #hint { top:112px; }
     #tut, body.tut:not(.touch) #tut { font-size:14px; padding:4px 12px 6px; bottom:8px; border-width:2px; } #tut .tutTop { font-size:11px; }
-    body.touch #tut { top:84px; bottom:auto; font-size:14px; }
+    body.touch #tut { bottom:8px; font-size:14px; }
     #banner { top:30%; } #banner .t { font-size:34px; } #banner .s { font-size:15px; }
     #hankBubble, #vagBubble { font-size:13px; max-width:min(300px, 44vw); padding:4px 10px 5px; }
     #netChip { bottom:auto; top:auto; font-size:12px; } body.touch #netChip { left:var(--mapR, calc(env(safe-area-inset-left) + 8px)); right:auto; bottom:auto; top:var(--mapT, 96px); }   /* beside the minimap (MAP) */
@@ -635,7 +640,7 @@
     <div class="tb" data-act="sprint" style="right:76px;bottom:70px">⚡</div><div class="tb" data-act="jump" style="right:150px;bottom:70px">⤴</div></div>
   <div id="tSys"><div class="tb" id="tPause">⏸</div><div class="tb" id="tBarnBtn">🏚️</div></div></div>
 <canvas id="map" title="Map (M)"></canvas>
-<div id="rotate"><span>📱</span></div>
+<div id="rotate"><span>📱</span><small>Turn sideways</small></div>
 <div id="sound" style="display:none">🔇 Click anywhere to turn on sound</div>
 <div id="title" class="screen hidden">
   <h1>COLLIES</h1>
@@ -1087,6 +1092,7 @@ const T = {
   dogHeld: { mash: 4, decay: 0.25, tug: 9 },   // a dog in another's jaws: mash pounce this many times to wriggle free; its stick tugs the holder
   shakeCd: 0.25,   // Ⓑ (or a right-stick swing) holding something: shakes ≥ this many s apart
   shake: { daze: 0.5, max: 7, toss: 14, swing: 0.6, rest: 0.3 },   // a coyote: each shake dazes it daze s more once let go (up to max); toss shakes: shaken loose. swing/rest: right-stick past swing (from rest, or the other way) is a swing
+  touch: { tap: 0.3, bite: 0.6 },   // TOUCH: ✊ ⚡ 💤 let go within tap s: latched (lit); ✊ latched, nothing in its mouth for bite s: off
   grabKinds: {                 // speed: dog top-speed factor; pull: how hard it fights; grip: stamina per second
     sheep: { speed: 0.75, pull: 5, grip: 0, reach: 1.15, lift: 0.35 },   // a ewe or lamb stays held as long as you like (grip 0)
     lamb: { speed: 0.9, pull: 3, grip: 0, reach: 0.95, lift: 0.42 },
@@ -2383,8 +2389,10 @@ addEventListener('mouseup', e => keys.delete('Mouse' + e.button));
 addEventListener('blur', () => keys.clear());
 addEventListener('pointerdown', () => Sound.init());
 
-// ---- touch: a floating stick (left half), buttons (bottom right); one dog per touch screen ----
-const TOUCH = { on: false, mx: 0, my: 0, held: {}, edge: {}, tap: false, stick: null };
+// ---- touch: a floating stick (left half: it rests where the thumb last was), buttons (bottom right); one dog per touch screen ----
+// ✊ ⚡ 💤: a tap latches (lit) till: ✊ again or its mouth's empty; ⚡ again or the stick let go; 💤 again, a fresh push or another button. Held: while held
+const TOUCH = { on: false, mx: 0, my: 0, held: {}, edge: {}, tap: false, stick: null, down: {}, latch: {}, drop: {} };
+const TOUCH_LATCH = new Set(['grab', 'sprint', 'lie']);
 function touchOn() {
   if (TOUCH.on) return; TOUCH.on = true; document.body.classList.add('touch');
   for (const [sel, t] of [['#title .press', '▶'], ['#end .press', '↻']]) { const el = document.querySelector(sel); if (el) el.dataset.text = el.textContent = t; }
@@ -2459,16 +2467,61 @@ if (/[?&]touch\b/.test(location.search) || (matchMedia('(pointer:coarse)').match
     if (m > R) { S.x += dx * (1 - R / m); S.y += dy * (1 - R / m); dx *= R / m; dy *= R / m; }   // the stick follows a finger that runs past it
     TOUCH.mx = dx / R; TOUCH.my = dy / R; place();
   });
-  const up = e => { const S = TOUCH.stick; if (!S || S.id !== e.pointerId) return; TOUCH.stick = null; TOUCH.mx = TOUCH.my = 0; base.classList.remove('on'); base.style.left = base.style.top = ''; knob.style.transform = ''; };
-  zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+  const up = e => {   // (it stays where it was: the next touch anywhere on the left moves it)
+    const S = TOUCH.stick; if (!S || S.id !== e.pointerId) return; TOUCH.stick = null; TOUCH.mx = TOUCH.my = 0; base.classList.remove('on'); knob.style.transform = '';
+    base.style.left = clamp(S.x, 60, innerWidth * 0.55 - 60) + 'px'; base.style.top = clamp(S.y, 60, innerHeight - 60) + 'px';
+  };
+  zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up); zone.addEventListener('lostpointercapture', up);
+  addEventListener('resize', () => { if (!TOUCH.stick && base.style.left) { base.style.left = clamp(parseFloat(base.style.left), 60, innerWidth * 0.55 - 60) + 'px'; base.style.top = clamp(parseFloat(base.style.top), 60, innerHeight - 60) + 'px'; } });   // (turned: still on screen)
   for (const b of document.querySelectorAll('#tBtns [data-act]')) {
-    const act = b.dataset.act, off = () => { TOUCH.held[act] = false; b.classList.remove('on'); };
-    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); TOUCH.held[act] = TOUCH.edge[act] = true; b.classList.add('on'); });
+    const act = b.dataset.act;
+    const off = e => {   // (timed by the touches' own stamps: a slow frame doesn't make a tap a hold)
+      if (!TOUCH.held[act]) return; TOUCH.held[act] = false;   // (pointerup, then lostpointercapture: once)
+      if (e.type === 'pointerup' && TOUCH_LATCH.has(act) && !TOUCH.drop[act] && (e.timeStamp || performance.now()) - TOUCH.down[act] < T.touch.tap * 1000) TOUCH.latch[act] = { t: performance.now(), had: false, n: 0 };   // a tap: latched
+      TOUCH.drop[act] = false; touchLit();
+    };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); b.setPointerCapture(e.pointerId); TOUCH.held[act] = TOUCH.edge[act] = true; TOUCH.down[act] = e.timeStamp || performance.now();
+      const L = TOUCH.latch;
+      if (L[act]) { L[act] = null; TOUCH.drop[act] = true; }   // lit: this press lets go
+      if (act === 'lie') L.sprint = null; else if (act !== 'bark') L.lie = null;   // 💤: no more ⚡; up to do something: no more 💤
+      touchLit();
+    });
     b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
   }
   document.getElementById('tPause').addEventListener('pointerdown', e => { e.preventDefault(); keyEdge.add('KeyP'); });
   document.getElementById('tBarnBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (G.mode === 'play' || G.mode === 'title') openBarn(); });
 }
+// this screen's touch dog (ONLINE, a guest: its local seat's)
+function touchDog(p) {
+  if (p.dog || NET.role !== 'guest') return p.dog;
+  const L = NET.locals.find(L => L.used && L.kind === 'touch') || (NET.locals.length === 1 ? NET.locals[0] : null);
+  return L ? G.dogs.find(d => d.player && d.player.slot === L.slot) : null;
+}
+function touchRead(p, r) {
+  const now = performance.now(), L = TOUCH.latch, d = touchDog(p), m = Math.hypot(TOUCH.mx, TOUCH.my), pushed = m > 0.12;
+  if (L.sprint) { if (pushed) L.sprint.had = true; else if (L.sprint.had) L.sprint = null; }   // ⚡: till the stick's let go
+  if (L.lie) { if (!pushed) L.lie.had = true; else if (L.lie.had) L.lie = null; }   // 💤: till a fresh push
+  if (L.grab) {   // ✊: till its mouth's empty (a moment to bite first, two frames at least: slow ones too; a guest: and the ping)
+    if (d && (d.holding || d._hold || d.tow || bucketOf(d))) L.grab.had = true;
+    else if (L.grab.had || (L.grab.n++ > 1 && now - L.grab.t > T.touch.bite * 1000 + (NET.role === 'guest' ? NET.rtt : 0))) L.grab = null;
+  }
+  const on = a => (!!TOUCH.held[a] && !TOUCH.drop[a]) || !!L[a];
+  r.sprint = on('sprint'); r.lie = on('lie'); r.grab = on('grab');
+  if (pushed) { const k = m < 0.5 ? (0.35 + 0.65 * (m - 0.12) / 0.38) / m : 1; r.mx = TOUCH.mx * k; r.my = TOUCH.my * k; r.creep = m < 0.5 && !r.sprint; }
+  r.bark = !!TOUCH.edge.bark; r.pounce = !!TOUCH.edge.pounce; r.jump = !!TOUCH.edge.jump;
+  touchLit();
+  return r;
+}
+// the buttons: pressed (.on), latched (.lock); written only when it changes
+const TOUCH_BTNS = [...document.querySelectorAll('#tBtns [data-act]')];
+function touchLit() {
+  for (const b of TOUCH_BTNS) {
+    const a = b.dataset.act, k = (TOUCH.held[a] ? 1 : 0) + (TOUCH.latch[a] ? 2 : 0);
+    if (b._lit !== k) { b._lit = k; b.classList.toggle('on', k === 1); b.classList.toggle('lock', k >= 2); }
+  }
+}
+expose(() => ({ TOUCH, touchDog }));
 const anyKey = list => list.some(c => keys.has(c));
 const anyEdge = list => list.some(c => keyEdge.has(c));
 
@@ -2514,17 +2567,12 @@ function rumble(player, strong = 0.4, weak = 0.6, ms = 120) {
 
 // read one player's controls this frame -> {mx,my,sprint,creep,bark,pounce,grab,lie,jump,shake}
 // bark, pounce, jump and shake are one-shot (edge) presses; sprint, creep, grab and lie are held.
-// Grab: hold to bite and keep hold, let go to drop (running: fling); Ⓑ or a right-stick swing while holding shakes.
+// Grab: hold to bite and keep hold, let go to drop (running: fling); Ⓑ or a right-stick swing while holding shakes. (Touch: a tap latches, touchRead.)
 function readInput(p) {
   const r = { mx: 0, my: 0, sprint: false, creep: false, bark: false, pounce: false, grab: false, lie: false, jump: false, shake: false };
   if (p.kind === 'bot') return Object.assign(r, p.bot || {});   // scripted player for automated tests
   if (p.kind === 'net') return netReadInput(p, r);              // ONLINE: a friend's dog, driven by what their browser sends
-  if (p.kind === 'touch') {   // a light push creeps; ⚡ sprints
-    const m = Math.hypot(TOUCH.mx, TOUCH.my);
-    if (m > 0.12) { const k = m < 0.5 ? (0.35 + 0.65 * (m - 0.12) / 0.38) / m : 1; r.mx = TOUCH.mx * k; r.my = TOUCH.my * k; r.creep = m < 0.5 && !TOUCH.held.sprint; }
-    r.sprint = !!TOUCH.held.sprint; r.lie = !!TOUCH.held.lie; r.grab = !!TOUCH.held.grab; r.bark = !!TOUCH.edge.bark; r.pounce = !!TOUCH.edge.pounce; r.jump = !!TOUCH.edge.jump;
-    return r;
-  }
+  if (p.kind === 'touch') return touchRead(p, r);   // a light push creeps; ⚡ sprints
   if (p.kind === 'pad') {
     const gp = padState(p.index); if (!gp) return r;
     let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
@@ -2769,21 +2817,50 @@ const GMINX = Math.floor(minPx - 140), GMINZ = Math.floor(minPz - 110);
 let GX = Math.ceil(maxPx + 140) - GMINX + 1; if ((GX - 1) % 2) GX++;
 let GZ = Math.ceil(maxPz + 110) - GMINZ + 1; if ((GZ - 1) % 2) GZ++;
 const GN = GX * GZ;
-const gIdx = new Int32Array(GN).fill(-1);   // nearest trail sample for every cell
-{
-  const d2 = new Float32Array(GN).fill(1e12), R = 175, R2 = R * R;
-  for (let i = 0; ; i += 2) {
-    if (i > PN) i = PN;
-    const px = pX[i], pz = pZ[i];
-    const i0 = Math.max(0, Math.floor(px - R - GMINX)), i1 = Math.min(GX - 1, Math.ceil(px + R - GMINX));
-    const j0 = Math.max(0, Math.floor(pz - R - GMINZ)), j1 = Math.min(GZ - 1, Math.ceil(pz + R - GMINZ));
-    for (let j = j0; j <= j1; j++) {
-      const dz = GMINZ + j - pz, dz2 = dz * dz; if (dz2 > R2) continue; const row = j * GX;
-      for (let ii = i0; ii <= i1; ii++) { const dx = GMINX + ii - px, dd = dx * dx + dz2, k = row + ii; if (dd < d2[k]) { d2[k] = dd; gIdx[k] = i; } }
+// nearest trail sample (every 2nd, and the last) for every cell within GIDX_R of one. Was a sweep, sample by sample over its square
+// (2·10⁸ steps); now row by row the lower envelope of the samples' (x - px)² + dz² (Felzenszwalb–Huttenlocher), with the sweep's own
+// pick where it's a near-tie or out of the winner's square: the same cells, ~5× sooner (world-test checks it against the sweep)
+const GIDX_R = 175;
+const gIdx = new Int32Array(GN).fill(-1);
+(() => {   // (in a function: V8 never optimizes a loop at the module's top level)
+  const R = GIDX_R, R2 = R * R, S = [];
+  for (let i = 0; ; i += 2) { if (i > PN) i = PN; S.push(i); if (i === PN) break; }
+  const n = S.length, byX = Int32Array.from(S).sort((a, b) => pX[a] - pX[b] || a - b);
+  const lo = new Int32Array(PN + 1), hi = new Int32Array(PN + 1), dz2 = new Float64Array(PN + 1), seen = new Int32Array(PN + 1);
+  const env = new Int32Array(n), cut = new Float64Array(n + 1), inRow = new Int32Array(n), near = new Int32Array(5);
+  for (const i of S) { lo[i] = Math.max(0, Math.floor(pX[i] - R - GMINX)); hi[i] = Math.min(GX - 1, Math.ceil(pX[i] + R - GMINX)); }
+  // the sweep's pick among m samples (ascending): the first strictly nearer than the one kept (kept as a float32)
+  const sweep = (ii, list, m) => { let d = Math.fround(1e12), w = -1; for (let q = 0; q < m; q++) { const i = list[q]; if (ii < lo[i] || ii > hi[i]) continue; const dx = GMINX + ii - pX[i], dd = dx * dx + dz2[i]; if (dd < d) { d = Math.fround(dd); w = i; } } return w; };
+  for (let j = 0; j < GZ; j++) {
+    let k = -1;
+    for (let q = 0; q < n; q++) {   // this row's samples by x, onto the envelope
+      const i = byX[q], dz = GMINZ + j - pZ[i], b = dz * dz; if (b > R2) continue;
+      dz2[i] = b; seen[i] = j + 1;
+      const a = pX[i]; let s;
+      for (;;) {
+        if (k < 0) { s = -Infinity; break; }
+        const p = env[k], ap = pX[p], bp = dz2[p];
+        s = a === ap ? (b < bp ? -Infinity : Infinity) : ((b + a * a) - (bp + ap * ap)) / (2 * (a - ap));
+        if (s <= cut[k]) { k--; continue; }
+        break;
+      }
+      if (s === Infinity) continue;
+      env[++k] = i; cut[k] = k ? s : -Infinity; cut[k + 1] = Infinity;
     }
-    if (i === PN) break;
+    if (k < 0) continue;
+    let m = 0; for (const i of S) if (seen[i] === j + 1) inRow[m++] = i;
+    const row = j * GX;
+    for (let ii = 0, e = 0; ii < GX; ii++) {
+      const x = GMINX + ii;
+      while (cut[e + 1] < x) e++;
+      const w = env[e];
+      if (ii < lo[w] || ii > hi[w]) { gIdx[row + ii] = sweep(ii, inRow, m); continue; }
+      let c = 0; const dw0 = x - pX[w], dw = dw0 * dw0 + dz2[w];
+      for (let q = Math.max(0, e - 2); q <= Math.min(k, e + 2); q++) { const i = env[q], dx = x - pX[i]; if (dx * dx + dz2[i] <= dw * (1 + 1e-5)) near[c++] = i; }
+      gIdx[row + ii] = c > 1 ? sweep(ii, near.subarray(0, c).sort(), c) : w;
+    }
   }
-}
+})();
 // info about a world point relative to the trail
 const CI = { idx: 0, lat: 0, along: 0, s: 0, oW: 0, oE: 0, oC: -1e9, cap: 0 };
 function cellIdxAt(x, z) { const i = clamp(Math.round(x - GMINX), 0, GX - 1), j = clamp(Math.round(z - GMINZ), 0, GZ - 1); return j * GX + i; }
@@ -3075,7 +3152,7 @@ function heightAt(x, z, carve = true) {
   }
   return Math.max(h, -9);
 }
-for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) vH[b * VX + a] = heightAt(GMINX + a * VS, GMINZ + b * VS);
+(() => { for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) vH[b * VX + a] = heightAt(GMINX + a * VS, GMINZ + b * VS); })();
 
 // bilinear terrain height
 function terrainH(x, z) {
@@ -3124,7 +3201,7 @@ const cellBlk = (ci, x, z, side, h) => {   // 0 walkable, 1 blocked, 2 blocked b
   const y = h(x, z);
   return y - liftArr[ci.idx] > 1.6 ? 1 : y < WATER_Y + 0.45 ? (inRiver(x, z) ? 2 : 1) : 0;   // (MOUNTAIN PASS: over the floor's height there)
 };
-for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
+(() => { for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
   const k = j * GX + i, x = GMINX + i, z = GMINZ + j;
   if (gIdx[k] < 0) { blk[k] = 1; continue; }
   const ci = trailInfo(x, z);
@@ -3132,7 +3209,7 @@ for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
   if (sideDist[k] < 1e3 || sideWas[k] < 1e3) { const was = cellBlk(ci, x, z, sideWas[k] < 1.7, hWas); if (was !== b) sideOpen.push(k, b); b = was; }
   if (b) { blk[k] = 1; if (b === 2) swimOK[k] = 1; }
   if (b === 1 && !(sideDist[k] < 1e3) && openWater(ci, x, z)) { swimOK[k] = 1; if (!inRiver(x, z)) seaOK[k] = 1; }   // OPEN WATER (past the trail's edge too)
-}
+} })();
 const OBSTACLES = [];   // filled by scenery; stamped before the SDF is built
 function stampObstacle(x, z, r) {
   const i0 = Math.floor(x - r - GMINX), i1 = Math.ceil(x + r - GMINX), j0 = Math.floor(z - r - GMINZ), j1 = Math.ceil(z + r - GMINZ);
@@ -3246,6 +3323,7 @@ function regrowGrass(dtH) {
   grassDirty = true;
 }
 expose(() => ({ canyonK, CAMPS, COUGAR_CAMPS, grassAt, sAt, sdfAt, PATH_LEN, pathPoint, RIVER, terrainH, OBSTACLES, grass: { gAmt, gCap, gInit, VX, VZ, VS, GMINX, GMINZ, uploadGrass },
+  trailGrid: { gIdx, GX, GZ, GMINX, GMINZ, R: GIDX_R, pX, pZ, PN },
   groundY, riverAcross, riverAlong, inRiver, swimSdfAt, wadeSdfAt, YARDS, yardSpot, biomeW, trailInfo }));   // WORLD GENERATION
 
 // =====================================================================
@@ -3257,6 +3335,10 @@ let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+// opaque draws as three sorts them (material, then depth), but a material's instanced and plain meshes (MAT.vc, OUTLINE) kept apart:
+// interleaved, every switch between them looked its program up again and re-sent its uniforms (~40 a frame)
+const drawVar = o => o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0;
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.material.id - b.material.id || drawVar(a.object) - drawVar(b.object) || a.z - b.z || a.id - b.id);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a8dcf5');
 scene.fog = new THREE.Fog('#a8dcf5', 1e5, 2e5);   // SAILING: haze to the horizon at sea (always there, far off ashore, so no shader recompiles)
@@ -3406,13 +3488,14 @@ const BIOME = [
 ];
 const bareCol = new Float32Array(VN * 3), grassCol = new Float32Array(VN * 3);
 const vNormal = new Float32Array(VN * 3);
-{
+(() => {   // (in a function: optimized)
   const cA = new THREE.Color(), cB = new THREE.Color(), tmp = new THREE.Color(), tmp2 = new THREE.Color();
   const strata = ['#c96a3e', '#e0955a', '#b8583a', '#eab070'].map(h => new THREE.Color(h));
   const SAND = new THREE.Color('#ecdcaa'), WET = new THREE.Color('#c9b27a'), SNOW = new THREE.Color('#f2f5fa'), ROCK = new THREE.Color('#8d909c');
   const CLIFF_O = new THREE.Color('#b3a385'), HILLS_P = new THREE.Color('#6f9a48'), DIRT_P = new THREE.Color('#8a7a5a');
   const C_STRATA = ['#6e3226', '#8c4630', '#552620', '#9a5a38', '#5f2c24'].map(h => new THREE.Color(h)), C_FLOOR = new THREE.Color('#b08866'), C_DRY = new THREE.Color('#a39a62');   // FALCON CANYON
   const LUSH = new THREE.Color('#2f9a3a'), MUD = new THREE.Color('#4e3822');
+  const BIO_C = BIOME.map(b => [new THREE.Color(b.bare), new THREE.Color(b.grass)]), V_WET = new THREE.Color('#7d6e55');   // (parsed once, not per vertex)
   const P_SNOW = new THREE.Color('#f6f9fd'), P_PACK = new THREE.Color('#e2eaf3'), P_ROCK = ['#666c7a', '#565c6b', '#737a88', '#4f5564', '#7d8490'].map(h => new THREE.Color(h)), P_ALP = new THREE.Color('#aebda6'), P_ICE = new THREE.Color('#a6d6f2');   // MOUNTAIN PASS
   const P_WARM = new THREE.Color('#8a7f78'), P_HAZE = new THREE.Color('#aab6cc'), P_DEEP = new THREE.Color('#7f93b5'), P_SHADE = new THREE.Color('#c3d6f2'), P_GLOW = new THREE.Color('#fff6e6'), P_TRAIL = new THREE.Color('#cdd7e4');
   const corral = CAMPS[0];
@@ -3430,13 +3513,13 @@ const vNormal = new Float32Array(VN * 3);
     let visCap = 0;
     for (let bi = 0; bi < 4; bi++) {
       if (w[bi] < 0.001) continue;
-      tmp.set(BIOME[bi].bare); tmp2.set(BIOME[bi].grass);
+      tmp.copy(BIO_C[bi][0]); tmp2.copy(BIO_C[bi][1]);
       let vc = 0;
       if (bi === 0) { if (!walk && (steep || h > 2.5)) { tmp.copy(strata[Math.floor((h + 40) / 2.75) % 4]); tmp2.copy(tmp); vc = steep ? 0 : 0.18; } else vc = 0.3; }
       if (bi === 1) {
         if (h > 30) { tmp.copy(SNOW); tmp2.copy(SNOW); }
         else if (!walk && steep) { tmp.copy(ROCK); tmp2.copy(ROCK); }
-        else if (!walk && h < WATER_Y + 0.6) { tmp.set('#7d6e55'); }
+        else if (!walk && h < WATER_Y + 0.6) { tmp.copy(V_WET); }
         else vc = walk ? 1 : 0.85;
       }
       if (bi === 2) {
@@ -3498,7 +3581,7 @@ const vNormal = new Float32Array(VN * 3);
     if (walk) g *= 0.6 + 0.4 * smooth(10, 42, Math.hypot(x - corral.x, z - corral.z));   // the corral is already grazed down
     gInit[v] = g; gAmt[v] = g;
   }
-}
+})();
 const grassTex = new THREE.DataTexture(gTexData, VX, VZ, THREE.RedFormat, THREE.UnsignedByteType);
 grassTex.minFilter = grassTex.magFilter = THREE.LinearFilter; grassTex.unpackAlignment = 1; grassTex.generateMipmaps = false;
 function uploadGrass() { for (let k = 0; k < VN; k++) gTexData[k] = Math.round(clamp(gAmt[k], 0, 1) * 255); grassTex.needsUpdate = true; grassDirty = false; }
@@ -3512,7 +3595,7 @@ const U = {
   uGrassXf: { value: new THREE.Vector4(GMINX - VS / 2, GMINZ - VS / 2, 1 / (VS * VX), 1 / (VS * VZ)) },
   uTime: { value: 0 },
 };
-{
+(() => {
   const pos = new Float32Array(VN * 3);
   for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) { const v = b * VX + a; pos[v * 3] = GMINX + a * VS; pos[v * 3 + 1] = vH[v]; pos[v * 3 + 2] = GMINZ + b * VS; }
   const idx = new Uint32Array((VX - 1) * (VZ - 1) * 6); let o = 0;
@@ -3543,7 +3626,7 @@ const U = {
   };
   mat.customProgramCacheKey = () => 'terrain';
   const terrain = new THREE.Mesh(geo, mat); terrain.receiveShadow = true; LAND.add(terrain); LANDM.terrain = terrain;
-}
+})();
 
 // ---------------- water ----------------
 {
@@ -4328,12 +4411,12 @@ const APPLE_TREES = [], APPLES = [];
   }
 }
 // SAND: world gen's draws are done: the beach (drawn as sand: by the sea from 8 m out, low) grows nothing
-for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
+(() => { for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
   const v = b * VX + a, x = GMINX + a * VS, z = GMINZ + b * VS, ci = trailInfo(x, z), w = biomeW(ci.s)[2];
   if (w < 0.001 || ci.lat < 6.5) continue;
   const k = 1 - w * smooth(6.5, 8.5, ci.lat) * (1 - smooth(0.7, 1.1, vH[v]));
   if (k < 1) { gCap[v] *= k; gAmt[v] *= k; gInit[v] *= k; }
-}
+} })();
 // MOUNTAIN PASS: world gen's draws are done: the hidden side trail as it is now (sideOpen), its paving bare (no grass)
 {
   for (let i = 0; i < sideOpen.length; i += 2) { const k = sideOpen[i], b = sideOpen[i + 1]; blk[k] = b ? 1 : 0; swimOK[k] = b === 2 ? 1 : 0; }
@@ -4343,7 +4426,7 @@ for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
 }
 // COLD HARBOUR: world gen's draws are done too: the road down from the summit's east lip to the water is cut into the land (heights, what's
 // walkable, colours, no grass), the bay below it sunk to the seabed. From here on what's past the pier's shore end is sea (SEA_LIVE)
-{
+(() => {   // (in a function: optimized)
   const H = HARB, RP = H.pts, y0 = terrainH(RP[0].x, RP[0].z), Lr = RP[5].d - RP[1].d;
   RP.forEach((p, i) => { p.y = i < 2 ? y0 : i >= 5 ? BOAT.y : lerp(y0, BOAT.y, (p.d - RP[1].d) / Lr); });
   H.y0 = y0;
@@ -4429,7 +4512,7 @@ for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
     for (let b = 0; b + ST <= VZ - 1; b += ST) { face(X1, Z0 + b * VS, vH[b * VX + VX - 1], X1, Z0 + (b + ST) * VS, vH[(b + ST) * VX + VX - 1], 1, 0, b); face(X0, Z0 + (b + ST) * VS, vH[(b + ST) * VX], X0, Z0 + b * VS, vH[b * VX], -1, 0, b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_GRAD, side: THREE.DoubleSide })); LAND.add(m); }
-}
+})();
 // ---------------- MOUNTAIN PASS: what's built and what's grown up there (own rngs: the rest of the world's scenery stays where it was). ----------------
 // The ruins of an old mountain kingdom: two great statues at its gate, its road (flagstones, stair treads), a watchtower with a beacon at each
 // fire camp, the hidden stair, the old wall over the yeti's spot, his hall. Rock needles, frozen waterfalls, ice crystals, drifts, bones; the
@@ -17259,16 +17342,16 @@ const HINTS = {
 const TOUCH_HINTS = {
   start: 'Walk into the gate to <b>push</b> it',
   herd: 'Sheep flee you. <b>Circle behind</b> them',
-  modes: 'Light push: <b>creep</b>. Hold ⚡: <b>sprint</b> (they scatter)',
+  modes: 'Light push: <b>creep</b>. ⚡: <b>sprint</b> (they scatter)',
   bark: '📣 <b>Bark</b>: spooks sheep and coyotes',
   pounce: '💥 <b>Pounce</b>: a dash. Into a sheep: it flies',
-  grab: 'Hold ✊ to <b>grab</b>. Let go running: <b>fling</b>. ✊ + 💥 <b>shake</b>',
-  lie: 'Hold 💤 to <b>lie down</b>: calms the flock',
+  grab: '✊ <b>grab</b>, ✊ again: drop. Running: <b>fling</b>. 💥 <b>shake</b>',
+  lie: '💤 <b>lie down</b>: calms the flock',
   travel: 'Follow the trail ➤ Pen them by nightfall',
   grass: 'Grass thin. <b>Move on</b>',
   dusk: 'Dusk! Pen them, <b>push the gate shut</b>',
-  night: 'Coyotes! 📣 💥, or ✊ + 💥 to <b>shake</b>',
-  'coyote-grab': '💥 the coyote, or ✊ + 💥, to drop the sheep',
+  night: 'Coyotes! 📣 💥, or ✊ then 💥 to <b>shake</b>',
+  'coyote-grab': '💥 the coyote, or ✊ then 💥, to drop the sheep',
   'cougar-grab': 'Cougar! 💥 it or run into it',
   'falcon-grab': '🦅 📣 under it',
   'team-bark': '😾 📣 + 📣 <b>together</b>',
@@ -17294,9 +17377,9 @@ const TOUCH_HINTS = {
   wound: '🩸 → 🩹 · 🦠 → 💊 · ➜ 🧓',
   stay: '🌙 ➜ 🤒 · move on!', pox: '🤒 → 🧪 ➜ 🧓 · move on!',   // SHEEP POX
   salt: 'Sheep need 🧂. Find white <b>salt rocks</b>',
-  bucket: '🪣! Hold ✊ to carry · wade in to fill',
+  bucket: '🪣! Wade in to fill · ✊ again: drop',
   rope: 'Rope! 2+ dogs or 🧓: <b>tug of war</b>',
-  bone: 'Bone! Let go ✊: <b>throw</b>',
+  bone: 'Bone! ✊ again: <b>throw</b>',
   tug: 'Tug! Walk back, 💥 on the beat · 💤 dig in',
   kin: '🧬 Close kin: weak lambs. A new ♈ · 🌳 🏚️',   // LINEAGE
   wild: '🌿 ♈ Creep up with a 🪢 · tug: new blood', 'wild-tug': '♈ 💥 on the beat!', 'wild-led': '♈ → 🐑', castaway: '🏖 ♈ follows you: aboard!', fold: '🚧 ♈ in it, shut: no lambs of his', 'kin-new': '🧬 ♈ New blood · 🌳 🏚️',   // WILD RAMS
@@ -17304,7 +17387,7 @@ const TOUCH_HINTS = {
   'llama-ward': '🦙 🧥 → 🏚️', 'llama-cold': '🦙 ❄️ → 🧥 · 🔥', 'llama-pack': '🦙 🎒 ← 🌿 🧂',
   cat: '🐱 🐟 → 🥣 · a few days: yours', 'cat-ours': '🐱 ✔ 🐭 ✖ 🌾', 'cat-hungry': '🐱 🐟 → 🥣!', mice: '🐭 → 🌾 by night · 🐱 ✔',   // MICE & CATS
   duck: '🦆 Gently! Rushed, they fly', trial: '🏆 On a mat: 📣 · again any time · all 8 for 🏆', keg: '🛢 ❄ 🐑 warm · 📣 a nip',   // DUCKS, TRIALS
-  rod: '🎣 Hold ✊ · by water 💥 wind up, 💥 cast', 'fish-bite': '❗ 💥 now!', 'fish-on': '🐟 💥 on the beat · runs: 💤 ⚓ · leaps ⤴: step in', fish: '🐟 → 🥣', bowl: '🥣 🐟 in it: strays come',   // FISHING
+  rod: '🎣 By water 💥 wind up, 💥 cast', 'fish-bite': '❗ 💥 now!', 'fish-on': '🐟 💥 on the beat · runs: 💤 ⚓ · leaps ⤴: step in', fish: '🐟 → 🥣', bowl: '🥣 🐟 in it: strays come',   // FISHING
   'bucket-full': '🪣 Full! To a pen\'s 💧 trough',
   water: '💧 In! Penned sheep drink',
   thirst: 'Thirsty! 🪣 → water → 💧 trough',
@@ -17613,7 +17696,7 @@ MAP.lx = MAP.layer.getContext('2d'); MAP.img = MAP.lx.createImageData(VX, VZ);
 const mapSx = (x, z) => x * CAM_R.x + z * CAM_R.z, mapSy = (x, z) => x * CAM_F.x + z * CAM_F.z;   // a ground point's screen right / up, m
 const mapCell = (x, z) => clamp(Math.round((z - GMINZ) / VS), 0, VZ - 1) * VX + clamp(Math.round((x - GMINX) / VS), 0, VX - 1);
 const mapSeen = (x, z) => MAP.rv[mapCell(x, z)] > 0.5;
-{ // per cell: the land bare and grassed (sRGB, lit from the screen's top left), water; the ragged edge's noise
+(() => { // per cell: the land bare and grassed (sRGB, lit from the screen's top left), water; the ragged edge's noise
   const B = MAP.bare = new Uint8ClampedArray(VN * 3), Gc = MAP.grass = new Uint8ClampedArray(VN * 3), N = MAP.nz = new Float32Array(VN);
   const s8 = c => 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055), Lx = -0.6, Ly = 0.8;
   for (let b = 0; b < VZ; b++) for (let a = 0; a < VX; a++) {
@@ -17627,7 +17710,7 @@ const mapSeen = (x, z) => MAP.rv[mapCell(x, z)] > 0.5;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;   // the big map: the whole trail
   for (let i = 0; i <= PN; i += 2) { const sx = mapSx(pX[i], pZ[i]), sy = mapSy(pX[i], pZ[i]); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
   MAP.all = { x0: x0 - 75, x1: x1 + 75, y0: y0 - 75, y1: y1 + 75 };
-}
+})();
 // the dogs uncover the land round them
 function mapReveal() {
   const R = T.map.r, E = T.map.edge, rc = Math.ceil(R / VS), rv = MAP.rv;
@@ -19812,39 +19895,51 @@ function barnRender(dt = 1 / 60) {
   if (B.tab === 'llamas' && B.llamaM) { const t = performance.now() / 1000; B.llamaM.head.rotation.y = Math.sin(t * 0.6) * 0.3; B.llamaM.ears.forEach((e, i) => { e.rotation.x = -0.05 + Math.max(0, Math.sin(t * 2.3 + i)) ** 8 * 0.3; e.rotation.z = (i ? -1 : 1) * 0.16; }); B.llamaM.eyes.scale.y = (t * 0.7) % 3 < 0.06 ? 0.15 : 1; }   // ears twitch, it blinks
   if (B.tab === 'dogs' && B.dogTail) B.dogTail.rotation.y = Math.sin(performance.now() / 110) * 0.5;   // a happy wag
   if (B.tab === 'dogs' && B.dogM) hairStep(B.dogM, Math.min(dt, 0.05), 0);   // HAIR: it swings as the turntable turns and the head bobs
+  B.fr = (B.fr || 0) + 1; if (B.tab === 'dogs' && B.fr > 2) thumbPump();   // DOG THUMBS (in a corner of this canvas, before the turntable's drawn over it; not in its first frames: they show it)
   B.r.render(B.sc, B.cam);
-  if (B.tab === 'dogs') thumbPump();   // DOG THUMBS
 }
-// DOG THUMBS: each dog's portrait for its card, rendered once per look on a small renderer of its own (one a frame), kept as an image
-const THUMB = { r: null, cache: new Map(), queue: [], bq: [] };   // (queue: the dog cards, first; bq: the breed picker's)
+// DOG THUMBS: each dog's portrait for its card, rendered once per look (one a frame) by the barn's renderer in a corner of its canvas,
+// copied out and made a PNG off the main thread (toBlob), kept as an image. (Was a renderer of its own: a third WebGL context, its own
+// shaders, and toDataURL: ~200 ms a portrait)
+const THUMB = { sc: null, cache: new Map(), pend: new Set(), queue: [], bq: [] };   // (queue: the dog cards, first; bq: the breed picker's; pend: being made a PNG)
 const dogThumbKey = L => [L.breed, dogHair(L), L.coat, L.collar, L.hat, ...[...L.acc].sort()].join('|');
 function dogThumb(L, Q = THUMB.queue) {
   const k = dogThumbKey(L), u = THUMB.cache.get(k); if (u) return u;
-  if (!Q.some(q => q.k === k)) Q.push({ k, L: { ...L, acc: [...L.acc] } });
+  if (!THUMB.pend.has(k) && !Q.some(q => q.k === k)) Q.push({ k, L: { ...L, acc: [...L.acc] } });
   return null;
 }
 function thumbStage() {
-  if (THUMB.r) return THUMB;
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(150, 150, false);
-  const sc = new THREE.Scene();
+  if (THUMB.sc) return THUMB;
+  const sc = new THREE.Scene();   // (the barn's lights, brighter: the same shaders)
   sc.add(new THREE.HemisphereLight('#fff4e0', '#6a5638', 1.2));
   const key = new THREE.DirectionalLight('#fff1d8', 2.3); key.position.set(3, 6, 5); sc.add(key);
   const rim = new THREE.DirectionalLight('#c8dcff', 1.1); rim.position.set(-4, 3, -4); sc.add(rim);
   const outline = OUTLINE.clone(); outline.uniforms.uW.value = 2.6; outline.uniforms.uRes.value.set(300, 300);
-  Object.assign(THUMB, { r, sc, outline, cam: new THREE.PerspectiveCamera(26, 1, 0.1, 60) });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 300;
+  Object.assign(THUMB, { sc, outline, cam: new THREE.PerspectiveCamera(26, 1, 0.1, 60), cv, cx: cv.getContext('2d'), vp: new THREE.Vector4() });
   return THUMB;
 }
-function thumbPump() {   // (the barn's frame: one portrait at most)
-  const q = THUMB.queue.shift() || THUMB.bq.shift(); if (!q || THUMB.cache.has(q.k)) return;
+function thumbPump() {   // (the barn's frame, before its turntable: one portrait at most)
+  const q = THUMB.queue.shift() || THUMB.bq.shift(), r = BARN.r; if (!q || !r || THUMB.cache.has(q.k) || THUMB.pend.has(q.k)) return;
   const T2 = thumbStage(), M = buildDog(q.L, (par, geo, mat = MAT.vc) => {
     const m = new THREE.Mesh(geo, mat); par.add(m); const o = new THREE.Mesh(outlineGeo(geo), T2.outline); m.add(o); return m; });
   M.root.rotation.y = -0.55; M.tail.rotation.x = 0.25; M.head.rotation.set(0.08, -0.25, 0); T2.sc.add(M.root);
   const box = new THREE.Box3().setFromObject(M.root), c = box.getCenter(new THREE.Vector3()), R = box.getSize(new THREE.Vector3()).length() / 2;
   T2.cam.position.set(c.x, c.y + R * 0.55, c.z + R * 2.55); T2.cam.lookAt(c.x, c.y + R * 0.02, c.z);
-  T2.r.render(T2.sc, T2.cam); const url = T2.r.domElement.toDataURL('image/png');
+  // the bottom left square of the barn's canvas (300 px, or as much as it has), outlined for that size, copied out at once
+  const cv = r.domElement, pr = r.getPixelRatio(), n = Math.min(300, cv.width, cv.height), was = r.getViewport(new THREE.Vector4());
+  r.setViewport(0, 0, n / pr, n / pr); r.setScissor(0, 0, n / pr, n / pr); r.setScissorTest(true); r.getCurrentViewport(T2.vp);
+  const s = T2.vp.z; T2.outline.uniforms.uRes.value.set(s, s); T2.outline.uniforms.uW.value = 2.6 * s / 300;
+  r.render(T2.sc, T2.cam);
+  T2.cx.clearRect(0, 0, 300, 300); T2.cx.drawImage(cv, 0, cv.height - s, s, s, 0, 0, 300, 300);
+  r.setScissorTest(false); r.setViewport(was);
   T2.sc.remove(M.root); M.root.traverse(o => { if (o.geometry && o.material !== T2.outline) o.geometry.dispose(); });
-  THUMB.cache.set(q.k, url);
-  document.querySelectorAll('#barn img[data-key]').forEach(img => { if (img.dataset.key === q.k) { img.src = url; img.parentNode.classList.remove('wait'); thumbPop(img); } });
+  THUMB.pend.add(q.k);
+  T2.cv.toBlob(b => {
+    THUMB.pend.delete(q.k); if (!b) return;
+    const url = URL.createObjectURL(b); THUMB.cache.set(q.k, url);
+    document.querySelectorAll('#barn img[data-key]').forEach(img => { if (img.dataset.key === q.k) { img.src = url; img.parentNode.classList.remove('wait'); thumbPop(img); } });
+  }, 'image/png');
 }
 function thumbPop(img) { img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop'); }
 // pick a dog: its card squashes and hops, sparks fly, it barks; the one on the turntable hops and spins (barnRender)
@@ -19891,7 +19986,7 @@ function breedPickOpen(on) {
     return;
   }
   if (old || !card || BARN.tab !== 'dogs') return;
-  BARN.pick = true; card.scrollTop = 0; card.classList.add('picking');
+  BARN.pick = true; BARN.fr = 0; card.scrollTop = 0; card.classList.add('picking');
   const el = document.createElement('div'); el.id = 'breedPick'; el.className = 'breedPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Breeds');
   el.innerHTML = `<div class="bpShow"><div class="bpView" id="bpView"></div>
       <div class="bpName"><button type="button" data-dbr="-1" aria-label="Previous breed">‹</button><b id="bpName"></b><button type="button" data-dbr="1" aria-label="Next breed">›</button></div>
@@ -20021,7 +20116,7 @@ const barnSec = (label, id, body, cls = 'swatches') => `<div class="sec"><span c
 function openBarn(sel) {
   if (BARN.open || (G.mode !== 'play' && G.mode !== 'title') || (NET.role === 'guest' && NET.dead)) return false;
   const flock = barnFlock(), guest = NET.role === 'guest';
-  BARN.open = true; BARN.fromTitle = G.mode === 'title'; BARN.fresh = BARN.wipe = 0; BARN.mem = false; BARN.listKey = ''; keys.clear();
+  BARN.open = true; BARN.fromTitle = G.mode === 'title'; BARN.fresh = BARN.wipe = 0; BARN.fr = 0; BARN.mem = false; BARN.listKey = ''; keys.clear();
   BARN.sel = sel && flock.includes(sel) ? sel : flock.includes(BARN.sel) ? BARN.sel : flock[0] || null;
   if (!barnDogs().includes(BARN.dog)) BARN.dog = barnDogs()[0] ?? 0;
   const lls = barnLlamas(); BARN.ll = sel && sel.isLlama && lls.includes(sel) ? sel : lls.includes(BARN.ll) ? BARN.ll : lls[0] || null;   // LLAMA WARDROBE
@@ -21154,7 +21249,8 @@ const TRIAL_HOW = {
 };
 // this screen's first player (a guest: its own), for the buttons in the words
 function trialKeyP() { const d = G.dogs.find(o => NET.role === 'guest' ? netLocalOf(o.player.slot) : o.player.kind !== 'net'); return !d ? null : NET.role === 'guest' ? { kind: netLocalOf(d.player.slot).kind || 'pad' } : d.player; }
-const trialKeys = s => s.replace(/\{(\w+)\}/g, (m, a) => keyLabel(trialKeyP(), a) || a);
+const trialKeys = s => { const p = trialKeyP(); if (p && p.kind === 'touch') s = s.replace('Hold {grab}', '{grab}').replace('let go of {grab}', '{grab} again');   // (TOUCH: ✊ latches)
+  return s.replace(/\{(\w+)\}/g, (m, a) => keyLabel(p, a) || a); };
 const AGI_TIP = { hurdle: 'Jump the hurdle: {jump}', tunnel: 'Run through the tunnel', seesaw: 'Up and over the see-saw, end to end', weave: 'Weave in and out of the poles', table: 'Up on the table and stop: down ({lie})', finish: 'Through the finish!' };
 // what to do now: [icon, words] (every screen: from what the host sends of the event)
 function trialTip(ev) {
@@ -30317,8 +30413,8 @@ Object.assign(HINTS, {
   'sea-lash': 'Let go of the tiller and it\'s lashed 🔒: she holds her heading while you see to the flock.',
 });
 Object.assign(TOUCH_HINTS, {
-  'sea-start': 'Hold ✊ at the bow ⚓, stick up. Then hold ✊ on the tiller 🧭.', 'sea-dock': '🐑 down the road ➜ ⛵, and you. Then hold ✊ on ⚓ at the bow, stick up.', 'sea-away': 'Hold ✊ on the tiller 🧭 to steer. Let go: 🔒.', 'sea-irons': 'Not into the wind (red). Bear away.', 'sea-heel': 'Flock to the <b>high side</b>, or reef 🪢.',
-  'sea-over': 'Alongside: ✊ her up. Further: ✊ a 🛟, let go. Then hold ✊ on its line 🪢.', 'sea-ring': 'Let go ✊: thrown to her. Then hold ✊ on the line 🪢.', 'sea-haul': 'Hold ✊ on the line 🪢. 💥 heaves.', 'sea-isle': 'Ashore: 🌼 🧂 💧 💎. Then ⚓ at the bow.', 'sea-anchor': 'Close by its jetty, slowly: alongside. Or sail on.', 'sea-front': '💨: the wind swings to the dashed arrow.', 'sea-night': 'Alongside an island till dawn, or sail on.', 'sea-gybe': 'Boom coming over: 💤 to duck.', 'sea-lash': 'Tiller let go: 🔒 she holds her heading.',
+  'sea-start': '✊ at the bow ⚓, stick up. Then ✊ the tiller 🧭.', 'sea-dock': '🐑 down the road ➜ ⛵, and you. Then ✊ ⚓ at the bow, stick up.', 'sea-away': '✊ the tiller 🧭 to steer. ✊ again: 🔒.', 'sea-irons': 'Not into the wind (red). Bear away.', 'sea-heel': 'Flock to the <b>high side</b>, or reef 🪢.',
+  'sea-over': 'Alongside: ✊ her up. Further: ✊ a 🛟, ✊ again. Then ✊ its line 🪢.', 'sea-ring': '✊ again: thrown to her. Then ✊ the line 🪢.', 'sea-haul': '✊ the line 🪢. 💥 heaves.', 'sea-isle': 'Ashore: 🌼 🧂 💧 💎. Then ⚓ at the bow.', 'sea-anchor': 'Close by its jetty, slowly: alongside. Or sail on.', 'sea-front': '💨: the wind swings to the dashed arrow.', 'sea-night': 'Alongside an island till dawn, or sail on.', 'sea-gybe': 'Boom coming over: 💤 to duck.', 'sea-lash': 'Tiller let go: 🔒 she holds her heading.',
 });
 function seaHUD() {   // SHARED HOOK (updateHUD): the compass points at the next island (the bow's up the screen)
   const S = SEA, w = seaNext(); if (!w) return;
@@ -30745,7 +30841,7 @@ expose(() => ({ SEA, WIND, BOAT, DECK, STATIONS, ROUTE, REEFS, BUOYS, SWAVES, KR
 // or not at all. Offline: going online ends it. Friends on the sofa join as ever. Nothing's saved till it's over (journeyCan, saveFlock).
 // =====================================================================
 const TUT_KEY = 'collies.tut';
-const TUT = { want: false, seed: 0, n: 0, fade: 0, fadeS: '', key: '', rect: null, btn: null };
+const TUT = { want: false, seed: 0, n: 0, fade: 0, fadeS: '', key: '', rect: null, btn: null, dim: false };
 const TUT_T = { in: 0.7, won: 1.4, out: 0.45, dark: 0.15, fed: 0.08, prey: 2.5, hp: 0.5,   // s: fading in, "✔", fading out, black; fed: nobody's hungry (they keep to the pen, a stray comes home); a coyote's catch dropped after prey s; a dog's hp never under hp
   hungry: 0.5, thirsty: 0.5, greens: 1, dawn: 2,   // SUPPER: the flock's hunger and thirst, the greens to gather; DAWN: s of looking at the lamb before its card
   wool: 2, cut: 0.3, trader: [13, 11] };   // WOOL: 🧶 to shear first, the ewe's cut (s.bleed), where the trader stands (tutSpot)
@@ -30862,9 +30958,9 @@ const TUT_L = [
   { name: 'The bunch', hour: 15.5, learnt: ['modes', 'lie'], line: 'away_out',
     setup(U) { U.bunch = tutPick(5); const c = tutSpot(30, 16); U.bunch.forEach((s, i) => { const a = i * 1.257 + 0.4; tutPut(s, c.x + Math.cos(a) * 3.6, c.z + Math.sin(a) * 3.6); }); },
     steps: [
-      { text: (U, cap) => `Five more, far out. Hold ${cap('sprint')} to <b>sprint</b> over`, at: U => tutMid(U.bunch),
+      { text: (U, cap, touch) => `Five more, far out. ${touch ? 'Tap' : 'Hold'} ${cap('sprint')} to <b>sprint</b> over`, at: U => tutMid(U.bunch),
         done: (U, dt) => (U.acc += G.dogs.some(d => d.mode === 'sprint' && Math.hypot(d.vx, d.vz) > 6) ? dt : 0) > 0.8 },
-      { text: (U, cap) => `Running at sheep scatters them. Hold ${cap('lie')} to <b>lie down</b>: it settles them`, at: U => tutMid(U.bunch),
+      { text: (U, cap, touch) => `Running at sheep scatters them. ${touch ? 'Tap' : 'Hold'} ${cap('lie')} to <b>lie down</b>: it settles them`, at: U => tutMid(U.bunch),
         done: (U, dt) => (U.acc += G.dogs.some(d => d.mode === 'lie' && U.bunch.some(s => Math.hypot(d.x - s.x, d.z - s.z) < 26)) ? dt : 0) > 1.2 },
       { text: (U, cap, touch) => touch ? 'Push the stick lightly to <b>creep</b> round behind them: gently does it' : `Hold ${cap('creep')} to <b>creep</b> round behind them: gently does it`, at: U => tutMid(U.bunch), drive: U => U.bunch,
         done: (U, dt) => (U.acc += G.dogs.some(d => d.mode === 'creep' && Math.hypot(d.vx, d.vz) > 0.8 && U.bunch.some(s => Math.hypot(d.x - s.x, d.z - s.z) < 20)) ? dt : 0) > 1.5 },
@@ -30875,15 +30971,15 @@ const TUT_L = [
     setup(U) { U.ewe = tutPick(1, 5)[0]; const q = tutSpot(15, 10); tutPut(U.ewe, q.x, q.z); castSheep(U.ewe); },
     steps: [
       { text: (U, cap) => `🙃 She's on her back! <b>Pounce</b> into her ${cap('pounce')}`, at: U => ({ x: U.ewe.x, z: U.ewe.z, y: U.ewe.y, h: 1.5 }), done: U => U.ewe.state !== 'cast' },   // (under her own "!")
-      { text: (U, cap) => `Hold ${cap('grab')} to <b>grab</b> her`, at: U => U.ewe, done: (U, dt) => (U.acc += G.dogs.some(d => d.holding && G.sheep.includes(d.holding)) ? dt : 0) > 0.5 },
-      { text: () => 'Drag her home. Let go on the run to <b>fling</b> her: over the fence, even', at: U => tutIn(U.ewe) ? null : [U.ewe, tutGate()], done: U => tutIn(U.ewe) },
+      { text: (U, cap, touch) => `${touch ? 'Tap' : 'Hold'} ${cap('grab')} to <b>grab</b> her`, at: U => U.ewe, done: (U, dt) => (U.acc += G.dogs.some(d => d.holding && G.sheep.includes(d.holding)) ? dt : 0) > 0.5 },
+      { text: (U, cap, touch) => `Drag her home. ${touch ? cap('grab') + ' again' : 'Let go'} on the run to <b>fling</b> her: over the fence, even`, at: U => tutIn(U.ewe) ? null : [U.ewe, tutGate()], done: U => tutIn(U.ewe) },
       TUT_SHUT] },
   { name: 'Supper', hour: 19, time: 1, learnt: ['forage', 'deliver', 'water'], setup: tutSupper,
     steps: [
       { text: () => "They're hungry. Run over 🌼 <b>greens</b>: your dog gathers them", at: tutPlant,
         done: U => FORAGE.tips > U.tips || G.dogs.some(d => (d.greens || 0) >= TUT_T.greens - 1e-6) },
       { text: () => 'Take them to a 🌾 <b>trough</b>: either side of the fence will do', at: tutTrough, done: U => FORAGE.tips > U.tips },
-      { text: (U, cap) => `Thirsty, too. Hold ${cap('grab')} on the 🪣 <b>bucket</b> to carry it: it's full`, at: U => U.bucket && !U.bucket.by ? { x: U.bucket.x, z: U.bucket.z, h: 1.7 } : null,
+      { text: (U, cap, touch) => `Thirsty, too. ${touch ? 'Tap' : 'Hold'} ${cap('grab')} on the 🪣 <b>bucket</b> to carry it: it's full`, at: U => U.bucket && !U.bucket.by ? { x: U.bucket.x, z: U.bucket.z, h: 1.7 } : null,
         done: U => WATER.tips > U.wtips || !U.bucket || G.dogs.some(d => bucketOf(d)) },
       { text: () => 'Take it to the 💧 <b>water trough</b>. Empty? Wade into water', at: () => { const w = pens[0].water; return { x: w.x, z: w.z, y: pens[0].y, h: 2 }; },
         done: U => WATER.tips > U.wtips || !U.bucket },
@@ -31027,7 +31123,7 @@ function tutCard() {
   $('tutN').textContent = `🎓 ${U.L + 1}/${TUT_L.length} · ${L.name}`;
   $('tutPips').innerHTML = L.steps.map((s, i) => `<i class="${i < U.S ? 'on' : i === U.S ? 'now' : ''}"></i>`).join('');
   $('tutStep').innerHTML = line;
-  if (was[0] !== String(U.L) || was[1] !== String(U.S) || was[2] !== String(U.ph === 'won')) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }   // a new step: it pops in (a count ticking over doesn't)
+  if (was[0] !== String(U.L) || was[1] !== String(U.S) || was[2] !== String(U.ph === 'won')) { el.classList.remove('pop', 'fold'); void el.offsetWidth; el.classList.add('pop'); }   // a new step: it pops in, unfolded (a count ticking over doesn't)
   TUT.rect = el.getBoundingClientRect();   // (the markers keep clear of it)
 }
 function tutPadY() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (let i = 0; pads && i < pads.length; i++) if (pads[i] && padEdge(i, pads[i], 3)) return { kind: 'pad', index: i }; return null; }
@@ -31046,7 +31142,21 @@ onSync(dt => {
 }, 250);
 $('tTut').addEventListener('click', e => tutGo({ kind: e.pointerType === 'touch' || TOUCH.on ? 'touch' : 'kb', index: 0 }));
 addEventListener('resize', () => { TUT.key = ''; });   // (the card's somewhere else)
-$('tutSkip').addEventListener('click', () => tutEnd());
+$('tutSkip').addEventListener('click', e => { e.stopPropagation(); tutEnd(); });
+function tutFold() { $('tut').classList.toggle('fold'); TUT.rect = $('tut').getBoundingClientRect(); }
+$('tut').addEventListener('click', tutFold);
+// touch: the controls lie over the card; a tap on it is the card's (⏩ skips, else it folds)
+$('touch').addEventListener('pointerdown', e => {
+  const r = TUT.rect, x = e.clientX, y = e.clientY, inR = (b, p) => x > b.left - p && x < b.right + p && y > b.top - p && y < b.bottom + p;
+  if (!r || !G.tut || !inR(r, 0) || e.target.closest('.tb')) return;
+  e.stopPropagation(); e.preventDefault();
+  if (inR($('tutSkip').getBoundingClientRect(), 10)) tutEnd(); else tutFold();
+}, true);
+// a dog behind the card: see through it
+onSync(() => {
+  const r = TUT.rect, dim = !!r && G.dogs.some(d => { const [x, y, z] = proj(d.x, d.y ?? groundY(d.x, d.z), d.z); return z < 1 && x > r.left - 20 && x < r.right + 20 && y > r.top - 30 && y < r.bottom + 10; });
+  if (dim !== TUT.dim) { TUT.dim = dim; $('tut').classList.toggle('dim', dim); }
+}, 251);
 $('pauseTut').addEventListener('click', () => tutEnd());
 tutWant(!SIM && !DEBUG && !/[?&](sea|go|join)\b/.test(location.search) && !tutSeen() && !JOURNEY.saved && !((readFlockSave() || {}).journeys > 0));   // the first journey on this device: practice first
 
@@ -33110,7 +33220,7 @@ expose(() => ({ netDogLook, netLookOut, MENU, menuUp, setPause, holdWorld, menuT
 // =====================================================================
 // MAIN LOOP
 // =====================================================================
-let last = performance.now(), grassT = 0, meltUpT = 0, regrowAcc = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, perfT = 0, slowFrames = 0;
+let last = performance.now(), grassT = 0, meltUpT = 0, regrowAcc = 0, fpsAcc = 0, fpsN = 0, fpsT = 0, perfT = 0, rawAcc = 0, cpuAcc = 0;
 function step(dt) {
   if (G.paused) return;   // PAUSE (P / Esc / Start; online, either player)
   G.time += dt; U.uTime.value = G.time;
@@ -33161,7 +33271,9 @@ function step(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  const t0 = performance.now();   // (our own time this frame: RES)
   padFrame();   // this frame's gamepad presses
+  const raw = clamp((now - last) / 1000, 0, 1);   // (unclamped: RES)
   let dt = clamp((now - last) / 1000, 0, 0.1); last = now;   // rAF time can predate `last` on the first frame
   const inBarn = barnFrame(dt), inMenu = inBarn || dawnFrame();   // HANK'S BARN, DAWN REPORT: their own buttons
   menuTick();   // MENUS: does the world wait? (offline: whenever a menu's up; online: once everyone's in one)
@@ -33195,14 +33307,27 @@ function frame(now) {
   seaAmbience(dt);   // SAILING: wind in the rig, water along the hull
   netFrameEnd(now, dt);   // ONLINE: snapshots out, status chip, pause screen
   endInputFrame();
-  // adaptive resolution: drop to 1x if the GPU is struggling
-  fpsAcc += dt; fpsN++; perfT += dt;
-  if (perfT > 2) { const avg = fpsAcc / fpsN; if (avg > 1 / 40 && renderer.getPixelRatio() > 1) { slowFrames++; if (slowFrames >= 2) { renderer.setPixelRatio(1); resize(); } } else slowFrames = 0;
+  // adaptive resolution (RES), then no fur shells
+  fpsAcc += dt; fpsN++; perfT += dt; rawAcc += raw; cpuAcc += performance.now() - t0;
+  if (perfT > 2) { const avg = fpsAcc / fpsN; resStep(rawAcc / fpsN, cpuAcc / fpsN / 1000);
     if (avg > 1 / 30 && renderer.getPixelRatio() <= 1 && T.fur.auto && !T.fur.lite) { furSlow++; if (furSlow >= 3) furLite(); } else furSlow = 0;   // FUR: still slow at the lowest resolution: no shells
-    perfT = 0; if (DEBUG) $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${renderer.info.render.calls} calls · ${G.sheep.length} sheep`; fpsAcc = 0; fpsN = 0; }
+    perfT = 0; if (DEBUG) $('fps').textContent = `${Math.round(fpsN / rawAcc)} fps · ${Math.round(cpuAcc / fpsN)} ms JS · ×${renderer.getPixelRatio()} · ${renderer.info.render.calls} calls · ${G.sheep.length} sheep`; fpsAcc = 0; fpsN = 0; rawAcc = 0; cpuAcc = 0; }
+}
+// RES: slow frames (under 40 fps, two 2 s windows running): down a step. 2× → 1× whatever's slow; below 1× only while it's the GPU
+// (our own JS under half the frame), and a step that doesn't buy back 10% is undone and that's the floor
+const RES = { steps: [0.8, 0.67], slow: 0, try: null, lock: false, f: 0 };
+function resSet(pr) { renderer.setPixelRatio(pr); resize(); }
+function resStep(avg, cpu) {
+  const pr = renderer.getPixelRatio(), f = renderer.info.render.frame; if (f === RES.f) return; RES.f = f;   // (nothing drawn: nothing to scale)
+  if (RES.try) { if (--RES.try.n > 0) return; if (avg > RES.try.avg * 0.9) { resSet(RES.try.pr); RES.lock = true; } RES.try = null; return; }
+  if (avg <= 1 / 40) { RES.slow = 0; return; }
+  if (++RES.slow < 2) return; RES.slow = 0;
+  if (pr > 1) { resSet(1); return; }
+  if (RES.lock || cpu > avg * 0.5) return;
+  const next = RES.steps.find(s => s < pr - 0.01); if (next) { RES.try = { pr, avg, n: 2 }; resSet(next); }
 }
 function regrowT(dt) { if (regrowAcc > 0.05) { regrowGrass(regrowAcc); regrowAcc = 0; } }
-expose(() => ({ frame, step }));   // MAIN LOOP
+expose(() => ({ frame, step, RES, resStep }));   // MAIN LOOP
 // =====================================================================
 // DEV MENU (?debug; ` or a click on the fps line): the whole journey as one strip, land then sea. Click anywhere on it to go
 // there (devJump / devSea); the URL keeps it (?go=m, ?sea=…), so a reload comes back. Under it the cheats, each with its key.
@@ -33451,6 +33576,30 @@ $('tUpdate').onclick = () => location.reload();
 if (BUILD.sha && !SIM) { setTimeout(checkBuild, 3000); setInterval(checkBuild, 5 * 60e3); document.addEventListener('visibilitychange', checkBuild); }
 initHankUI();   // HANK / BARN: the title's barn button and Hank's volume slider
 if (!SIM) requestAnimationFrame(frame);
+// SHADERS: once the title's up, every material in the world (hidden ones too: the night's, the pass's, the sea's) compiled a slice at a
+// time, so none stalls the frame it first shows in (pressing start, the first coyote). A slice only while the world's being drawn
+// (what its first frames didn't make): a page that isn't drawing (a hidden tab; the online tests, SwiftShader off) waits
+function warmShaders() {
+  const todo = [...scene.children]; let seen = renderer.info.render.frame;   // (a frame drawn since: on)
+  (function slice() {
+    const f = renderer.info.render.frame; if (f === seen) { setTimeout(slice, 100); return; } seen = f;
+    const t = performance.now();
+    while (todo.length && performance.now() - t < 6) { const o = todo.shift(); if (o.parent === scene) renderer.compile(o, camera, scene); }
+    setTimeout(todo.length ? slice : barnWarm, 20);
+  })();
+}
+if (!SIM) setTimeout(warmShaders, 1500);
+// then the barn's (its canvas is a WebGL context of its own): set up, a dog and a sheep compiled on its turntable, P1's portrait made,
+// so its first open makes none of them. On the title only (the portrait's copied off the GPU: a hitch out there)
+function barnWarm() {
+  if (BARN.r || BARN.open || G.mode !== 'title') return;
+  try { barnStage(); } catch (e) { return; }
+  const B = BARN, g = new THREE.Group(), L = dogLook(0);
+  g.add(buildDog(L, (par, geo, mat = MAT.vc) => barnPart(par, geo, mat)).root);
+  barnPart(g, SHEEP_GEO.body, B.bodyMat); barnPart(g, SHEEP_GEO.head, B.headMat);
+  B.stand.add(g); const done = B.r.compileAsync(B.sc, B.cam); B.stand.remove(g);
+  done.then(() => { if (B.open || G.mode !== 'title') return; dogThumb(L); B.r.setSize(300, 300, false); thumbPump(); }).catch(() => {});
+}
 // installable + offline after the first visit (not on file:// or under test)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !SIM && !/localhost|127\.0\.0\.1/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>

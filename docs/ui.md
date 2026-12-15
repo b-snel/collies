@@ -5,6 +5,10 @@
   salt, graves once uncovered; the vagabond where he is once met (`VAG.seen`); flock, Hank, dogs always; predators only while a dog sees them. Each screen
   uncovers its own; a late friend gets the host's (`NET_TYPES.game.fog`). New journey: parchment (`mapReset`).
   Edge arrows keep clear of it (`mapDodge`). Touch: small (72 px, 112 tall screens), above the stick's rest (`mapLayout`). By his wares, the pen they go to ringed + 📍 (on the edge if off it). No trail bar.
+- **Touch** (`TOUCH`, `touchRead`, `T.touch`): a floating stick on the left 55% (it rests where the thumb last was), buttons bottom right.
+  ✊ ⚡ 💤: a tap (let go within `tap` s) latches (`.lock`, lit), held: while held (as a pad). Off: ✊ again or its mouth's empty (none in
+  it after `bite` s and two frames: a guest, + the ping; `touchDog`); ⚡ again or the stick let go; 💤 again, a fresh push or another button (📣 not).
+  Taps timed by the events' own stamps (slow frames don't make one a hold). Hints, the practice and the trials' cards say "tap" on touch (`TOUCH_HINTS`, `trialKeys`).
 - **Menus** (`MENU`, `menuUp`, `menuTick`, `setPause`): each screen's own pause menu, barn and dawn card. Offline any of them stops
   the world. Online `G.paused` only once every connected screen's in one (a guest says so: `m`, `s.menu`), or held (`holdWorld`:
   the host's tab hidden, tests). Meanwhile their dogs lie down and wait (`menuInput`, `netReadInput`), ⏸ by the name (`G.menus`).
@@ -14,7 +18,8 @@
   Button nudges over things (`nudge`): `NUDGE_DUR` (6.5 s) on screen, then retired. None in the practice (docs/tutorial.md: its card).
 - **Toasts** (`toast`, `updateToasts`): one at a time, queued (≤4, no repeats); `TOAST_DUR` s, more waiting → `TOAST_BUSY`.
   One up: the hint steps aside (`#hint.wait`), its clock waits. None in the practice. One message on screen at a time.
-- **Barn**: Dogs (first; opens on it unless a sheep's asked for), Sheep, Llamas and Cats (only once one's ours: `barnLlamas`, `barnCats`, `barnTabOK`; LT/RT walk them) tabs; icon chips, no paragraphs. Dogs: a card each for the dogs playing on this screen (`barnDogs`; the title: P1's), 2×2 (a portrait: `THUMB`, `dogThumb`, one a frame; pick: `barnPickDog`, hop, sparks, bark; the turntable dog hops and spins on a new look). Breed: ‹ ▦ › → the picker (`breedPickOpen`, L3): the live dog, name, tags; filters (`BREED_FILTERS`: group, coat `BREED_COAT`, size `breedSize`); every breed a tile (`THUMB.bq`), its own lit; arrows / D-pad walk it, Esc / Ⓑ done.
+- **Barn**: Dogs (first; opens on it unless a sheep's asked for), Sheep, Llamas and Cats (only once one's ours: `barnLlamas`, `barnCats`, `barnTabOK`; LT/RT walk them) tabs; icon chips, no paragraphs. Dogs: a card each for the dogs playing on this screen (`barnDogs`; the title: P1's), 2×2 (a portrait: `THUMB`, `dogThumb`, one a frame, none in the barn's or the picker's first two (`BARN.fr`), drawn by the barn's renderer in a corner of its canvas, a PNG off the main thread (`toBlob`); pick: `barnPickDog`, hop, sparks, bark; the turntable dog hops and spins on a new look). Breed: ‹ ▦ › → the picker (`breedPickOpen`, L3): the live dog, name, tags; filters (`BREED_FILTERS`: group, coat `BREED_COAT`, size `breedSize`); every breed a tile (`THUMB.bq`), its own lit; arrows / D-pad walk it, Esc / Ⓑ done.
+  Set up behind the title (`barnWarm`, after `warmShaders`: its WebGL context, a dog and a sheep compiled, P1's portrait): the first open makes none of it.
   Every screen its own (Tab / View / 🏚️ / pause). A guest dresses its own dogs (`barnDogs`: DOGS.looks[k] → its k-th dog, colours `barnSlot`;
   saved on its device; sent as `dl`, `netLookOut`: a coat or collar never picked (`pick`) takes its slot's colours there) and renames /
   dresses any sheep (`barnEdit` → `sh`, checked: `cleanSheepEdit`); the host lists only its own dogs. Open while the world goes on:
