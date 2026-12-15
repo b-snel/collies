@@ -29,7 +29,8 @@
   player's own buttons (`TUT_CAPS`, `tutDev`). `at(U)`: what it's about; `drive(U)` / `spot(U)`: where to stand. Order's forgiving
   (the ewe walks in by herself: both steps done). `TUT_SHUT` ends a lesson: everyone in, the gate latched; sheep that got out: "🐑 n still out".
 - **Phases** (`U.ph`): `in` (fading in, playable) → `play` → `won` (✔, Hank) → `out` (to black) → the next (`tutLesson`), or `tutEnd`.
-- **Drawn**: the card `#tut` (where the hints go; pips a step; `tutCard`, only when it changes), a bobbing marker over each `at`
+- **Drawn**: the card `#tut` (where the hints go; pips a step; `tutCard`, only when it changes; a tap folds it to its top line, a new step unfolds it: `tutFold`;
+  a dog behind it: see-through, `.dim`; touch: at the bottom between stick and buttons, and the touch layer hands it its taps), a bobbing marker over each `at`
   (off screen: an arrow at the edge; behind the card: on its rim; `tutMark`, `TUT.rect`), a dashed ring where to stand (`tutRing`:
   the far side of the sheep from the gate; behind the open leaf).
 - **Over or skipped** (`tutEnd`): `resetGame`, a new journey as ever; the same flock (`TUT.seed`: `spawnFlock` on the same dice),

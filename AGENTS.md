@@ -56,7 +56,7 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
   `?relay`: relayed only (does the relay work?). 🌐 chip's tooltip: direct / relayed, ping.
 - Mobile: landscape. Touch → floating stick (light push = creep) + 📣 💥 ✊
   💤 ⚡ buttons (`TOUCH`, player `kind: 'touch'`; ✊ ⚡ 💤 a tap latches, docs/ui.md), short `TOUCH_HINTS`,
-  rotate prompt in portrait. Compact HUD under 520 px tall (icons, no
+  rotate prompt in portrait (📱 "Turn sideways"). Compact HUD under 520 px tall (icons, no
   labels). `?touch` forces it.
 - Hybrid co-op: both screens can have a sofa. On a guest, a second person
   joins with Ⓐ on another controller and gets their own dog. 4 dogs in all.
