@@ -36,3 +36,5 @@
   🪢 over it, bobbing, a pointer, a glint. Test: `rope-mark-test`.
 - **The trial rope** (`R.trial`, TRIALS, docs/trials.md): the llama lead's (the host's llama on it: `R.llama`) and the tug of war's (the local
   champion on its far end: `R.champ`, a dog on a rope as Hank is, `T.trial.tug`). Hank and the vagabond keep off it during an event.
+- **The litter's rope** (`R.litter`, THE LITTER, docs/litter.md): in the puppy pen, shorter (`makeRope`'s `n`). Put away (`R.off`): not
+  simulated, gripped, drawn or on the overlay. A pup's mouth reaches as far as it's big (`ropeMouth`: × `d.size`). Hank's tug on it: rigged.

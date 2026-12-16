@@ -7,6 +7,8 @@
   (`boneMass`). P1 picks on the title (chips, ←/→ / A/D / D-pad, eaten before join), anyone in the
   barn's Dogs tab (R3); kept per slot in `DOGS.looks[slot].role` (old saves: `breed`); `T.roleDef` per slot (all
   Headers in `?sim`). Online: a guest's title pick goes to the host (`hi.ro`, `b`), and its barn's (`dl`), mid-journey too.
+- **Pups** (`d.size` < 1, THE LITTER, docs/litter.md): × `T.litter` speed, bark, jump in `dogStats` (back to 1 as it grows); no fence hop
+  (`freeToHop`); a yip (`barkFx`). Online: `size` in the dog's fields.
 - **Training** (`T.train`, `G.train[slot|role]`, `trainRec`): doing it earns xp in that trait
   (barks that reach something, bonks that hit, jumps on the move `jumpGap` apart, m sprinted,
   stamina spent, hp lost, s holding); levels at `lv` (max 5), each × (1 + `per`); ⬆ over the dog

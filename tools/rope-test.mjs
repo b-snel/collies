@@ -43,7 +43,7 @@ const setup = async () => { errors.push(...h.errors); await h.close(); h = await
 
 if (want('layout')) {
   const r = await h.page.evaluate(() => {
-    const { ROPES, CAMPS, canyonK, trailInfo, sdfAt, wetAt } = GAME;
+    const { CAMPS, canyonK, trailInfo, sdfAt, wetAt } = GAME, ROPES = GAME.ROPES.filter(R => !R.litter);   // (THE LITTER's: in its pen, put away)
     return { n: ROPES.length, legs: ROPES.map(R => CAMPS.findIndex((c, i) => i < CAMPS.length - 1 && R.s > c.s && R.s < CAMPS[i + 1].s)),
       canyon: ROPES.filter(R => canyonK(R.s) > 0).length, lat: ROPES.map(R => +Math.abs(trailInfo(R.hx, R.hz).lat).toFixed(1)), sdf: Math.min(...ROPES.map(R => sdfAt(R.hx, R.hz))), wet: ROPES.filter(R => wetAt(R.hx, R.hz)).length };
   });
