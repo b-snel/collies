@@ -15,6 +15,9 @@ const r = await h.page.evaluate(() => {
   const goTo = (x, z, { stop = 0.5, extra = {} } = {}) => { const d = D(), dx = x - d.x, dz = z - d.z, l = Math.hypot(dx, dz); if (l < stop) { P().bot = { ...extra }; return true; } const k = Math.min(1, l / 1.5); const b = to(dx, dz, extra); b.mx *= k; b.my *= k; P().bot = b; return false; };
   const said = text => HANK.log.some(l => l.said && l.text === text), hankWon = () => HANK.log.some(l => l.said && /Still got it|need more dogs/.test(l.text));
   const inPen = d => Math.hypot(d.x - Q.x, d.z - Q.z);
+  // inside, the gate open: lined up with the gateway, straight out; else to just inside it
+  const outStep = d => { const dx = d.x - Q.x, dz = d.z - Q.z, lat = -dx * Q.nz + dz * Q.nx, along = dx * Q.nx + dz * Q.nz;
+    if (Math.abs(lat) < 0.6 && along > K.r - 2) P().bot = to(Q.nx, Q.nz); else goTo(Q.gx - Q.nx * 1.2, Q.gz - Q.nz * 1.2, { stop: 0.4 }); };
   // fetch the rope, bring it to Hank, then tug: 'hold' (just hold on), 'mash' (pounce every other step), 'beat' (on the beat); letGo: let go once a while in
   const tugRound = (how, letGo) => {
     const o = { took: null, tug: null, won: null, letGo: null }; let t = 0, last = -9, dropT = 0;
@@ -62,7 +65,7 @@ const r = await h.page.evaluate(() => {
   while (G.litter && t < 60) {
     const d = D(), o = inPen(d);
     if (Q.gate < 1) P().bot = {};
-    else if (o < K.r - 0.5) goTo(Q.gx - Q.nx * 1.2, Q.gz - Q.nz * 1.2, { stop: 0.6 }) && (P().bot = to(Q.nx, Q.nz));
+    else if (o < K.r - 0.5) outStep(d);
     else goTo(Q.gx + Q.nx * 5, Q.gz + Q.nz * 5, { stop: 0.5 });
     if (opened === null && Q.gate >= 1) opened = { t: r1(t), hankOut: inPen(HANK) };
     if (grew === null && d.size === undefined) grew = r1(t);
@@ -84,7 +87,7 @@ const r = await h.page.evaluate(() => {
   // ---- 8) due the practice (no journey saved: as litterDue): it comes next; after it, the rope's still learnt ----
   GAME.journeyClear(); GAME.resetGame(); G.hints = {}; GAME.tutWant(true); GAME.litterStart();
   const pr = tugRound('beat'); let tt = 0;
-  while (G.litter && tt < 60) { const d = D(); if (Q.gate < 1) P().bot = {}; else if (inPen(d) < K.r - 0.5) goTo(Q.gx - Q.nx * 1.2, Q.gz - Q.nz * 1.2, { stop: 0.6 }) && (P().bot = to(Q.nx, Q.nz)); else goTo(Q.gx + Q.nx * 5, Q.gz + Q.nz * 5, { stop: 0.5 }); step(0.025); tt += 0.025; }
+  while (G.litter && tt < 60) { const d = D(); if (Q.gate < 1) P().bot = {}; else if (inPen(d) < K.r - 0.5) outStep(d); else goTo(Q.gx + Q.nx * 5, Q.gz + Q.nz * 5, { stop: 0.5 }); step(0.025); tt += 0.025; }
   res.practice = { won: pr.won, tut: !!G.tut, pen: Q.on };
   GAME.tutEnd(true);
   res.practice.after = { tut: !!G.tut, hints: ['rope', 'tug'].every(k => G.hints[k]) };

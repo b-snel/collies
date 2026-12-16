@@ -5,7 +5,7 @@
 - **Pups**: every dog (sofa, online, a friend joining meanwhile: `updateLitter`) is one (`d.size` 0…1, undefined: grown). Drawn
   small (sync 11: the root scaled), slower, a weak bark, a low jump (`dogStats`: × `T.litter` speed / bark / jump), a yip (`barkFx`: pitch
   × `pitch`, "YIP!"), no fence hop (`freeToHop`). Rope grab at their size (`ropeMouth`: × `d.size`).
-- **The pen** (`litterSpot`: beside the corral along the trail, clear of fence, trail, water, rock, mud, things; no dice): a ring of
+- **The pen** (`litterSpot`: south-west of the corral on screen, behind it, not on along the trail; nearest, then least turned; clear of fence, trail, water, rock, mud, things; no dice): a ring of
   rails (`LITTER.segs`), its gateway toward the trail, a gate (`gseg`, hinged at `hinge`, `gate` 0 shut…1 open). Its fence goes into
   `staticFences` while it's up (`litterCols`: every screen, so a guest's guess agrees), the gate's while it's under 0.3 open; pups
   are kept inside too (`updateLitter`: a jump doesn't clear it). Not in `pens`: the flock and pen logic don't see it. Drawn the
@@ -13,7 +13,7 @@
 - **Hank** (`litterHankGoal`, in `hankGoal` after the rope's): among the pups choosing one, from pup to pup (`hs`: look → walk → kneel), on his
   knees by one (`LITTER.kn`, drawn at sync 101); still and watching a pup with the rope. Nags: nobody on it (`nag`, `nagAgain` s).
   `hankWatch` is off; `HANK.str` the rig.
-- **The rope** (`LITTER.R`, one of `ROPES`, `R.litter`; `R.off` while it's put away: no sim, no grab, not drawn). Out with `R.cue`
+- **The rope** (`LITTER.R`, one of `ROPES`, `R.litter`; coiled on the pen's near side, screen down: Hank's bubbles go up; `R.off` while it's put away: no sim, no grab, not drawn). Out with `R.cue`
   (the "grab me" mark: ROPES). A pup brings it to him: his tug as ever (`hankRope`, `hankRopeFree`, `hankRopeGoal`: no marks of ours).
   Rigged: he's weak (`str`), pups on it drift back (`drift`) and never tire; won in `hold` s just holding on, sooner heaving
   (`heave`: × 1 + their heaves, `tugK`; on the beat most, a team heave more), he lurches in on a heave (`pull`). The knot near his line: theirs
