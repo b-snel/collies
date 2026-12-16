@@ -80,6 +80,10 @@
   #tut.show.dim { opacity:.3; }   /* a dog behind it: see through */
   body.tut #compass { display:none; } body.tut:not(.touch) #tut { bottom:48px; }   /* (nowhere to go yet: the card sits where the compass was) */
   #tutFade { position:fixed; inset:0; pointer-events:none; background:#0b0f24; opacity:0; will-change:opacity; }
+  /* THE LITTER: ⏩ where the compass goes (nowhere to go yet) */
+  #litSkip { position:absolute; bottom:40px; left:50%; transform:translateX(-50%); display:none; pointer-events:auto; cursor:pointer; font:inherit; font-size:22px; color:var(--ink);
+    background:rgba(255,248,232,.92); border:3px solid #ffd36b; border-radius:14px; padding:2px 14px; box-shadow:0 4px 0 rgba(0,0,0,.3); }
+  body.litter #compass { display:none; } body.litter #litSkip { display:block; } body.litter #litSkip[hidden] { display:none; } body.touch #litSkip { bottom:8px; }
   #toasts { position:absolute; top:84px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
   #bossBar { top:84px; left:50%; transform:translateX(-50%); display:none; align-items:center; gap:10px; padding:4px 16px; font-size:24px; }
   #bossBar b { color:#ff5a5a; letter-spacing:3px; text-shadow:0 2px 0 rgba(0,0,0,.35); }
@@ -627,6 +631,7 @@
   <div id="bossBar" class="panel"><span id="bossIc">🦅</span><b id="bossHp"></b></div>
   <div id="compass" class="panel"><span id="cArrow">➤</span><div><div id="cName">—</div><div id="cDist"></div></div></div>
   <div id="hint"></div>
+  <button id="litSkip" type="button" title="Skip">⏩</button>
   <div id="tut"><div class="tutTop"><span id="tutN"></span><span class="tutPips" id="tutPips"></span><button id="tutSkip" type="button" title="Skip the practice">⏩</button></div><div class="tutStep" id="tutStep"></div></div>
   <div id="ctlBar"></div>
   <div id="toasts"></div>
@@ -713,6 +718,7 @@
     <button id="pauseResume" class="nbtn" type="button">Resume</button>
     <button id="pauseBarn" class="nbtn ghost" type="button" title="Hank’s barn (Tab · View)">🏚️ Barn</button>
     <button id="pauseTut" class="nbtn ghost" type="button" title="Skip the practice" hidden>⏩ Skip practice</button>
+    <button id="pauseLit" class="nbtn ghost" type="button" title="Skip" hidden>⏩</button>
     <button id="pauseHost" class="nbtn ghost" type="button" hidden>Invite friends online</button>
     <button id="pauseStop" class="nbtn ghost" type="button" hidden>Stop hosting</button>
     <button id="pauseLeave" class="nbtn ghost" type="button" hidden>Leave game</button>
@@ -1480,6 +1486,12 @@ const T = {
     siren: { fog: 0.85, r: 105, lure: [0.25, 0.85], walk: 1.7, teeter: 1.7, daze: 7, barkR: 13, block: 3.2, swim: 1.3 },
     kraken: { at: 0.5, hp: 3, perDog: 1, arms: 3, armMax: 5, pull: 1.9, ramp: 6, gripMax: 30, snatch: [7, 11], holdT: 3.6, eyeT: 9, eyeR: 3.2, eyeOff: 6.5, bounty: 30, hitR: 2.3 },
   },
+  // THE LITTER: a pup's size (×), speed, bark, jump (× till grown), pitch (its yip); the puppy pen: r m, gw m its gateway, gap m clear of the corral's
+  // fence; rope: its nodes; Hank's tug str (×), kneel s by a pup, look s between; pups in his tug drift back drift m/s, won in hold s held on, sooner
+  // heaving (× 1 + heave × their heaves: tugK), he's pulled pull m/s × that; the knot near his line (near× win): theirs too; laugh s, then the gate (open in gate s); grow s past it; out s after the last; nag s (nobody on the rope; again
+  // every nagAgain s), outNag s (nobody out); view: the camera in close (×); keep m: the pen goes once no dog's this near and it's off screen
+  litter: { size: 0.5, speed: 0.6, bark: 0.4, jump: 0.5, pitch: 1.7, r: 5.5, gw: 2.4, gap: 5, rope: 16, str: 0.15, kneel: 2.2, look: 1.4, drift: 1.1, hold: 7, heave: 1, pull: 0.5, near: 0.7,
+    laugh: 5, gate: 1.2, grow: 1.1, out: 1.2, nag: 9, nagAgain: 16, outNag: 10, view: 0.72, keep: 30 },
 };
 const WATER_Y = -3;
 expose(() => ({ T }));   // TUNING
@@ -6632,7 +6644,7 @@ function makeSheep(x, z, { lamb = false, mother = null, black = Math.random() < 
 const MIND = { hub: null, hubT: 0, upF: null, flanked: false, flankT: 0, mood: 0, moodHi: false, playT: 0, said: {}, lastSay: -99, ramNagDay: 0, gzT: 0, gzOk: false, gzX: 1, gzZ: 0, gzCx: 0, gzCz: 0, gzQ: 0, gzUp: 0, workedT: -99 };
 const freeSheep = s => !s.dead && !s.grabbed && !s.air && !s.heldBy && !s.pen;
 function sheepSay(id, text, cd = 30) {
-  const t = G.time; if (G.mode !== 'play' || t - MIND.lastSay < 12 || t < (MIND.said[id] || -1e9)) return false;
+  const t = G.time; if (G.mode !== 'play' || G.litter || t - MIND.lastSay < 12 || t < (MIND.said[id] || -1e9)) return false;   // (THE LITTER: not yet)
   MIND.said[id] = t + cd; MIND.lastSay = t; hank(id, text); return true;
 }
 function spawnFlock() {
@@ -7421,7 +7433,7 @@ function updateSheep(dt, dtH) {
     for (const p of pens) if (insidePen(p, s.x, s.z)) { s.pen = p; break; }
   }
   MIND.paths = 0;   // A* searches used this step
-  flockMind(dt, play);
+  flockMind(dt, play && !G.litter);   // (THE LITTER: its day 1 tips wait)
   for (const p of pens) if (p.feedBy) {
     p.feedBy.forEach((o, i) => { if (o && (o.dead || o.state !== 'trough' || o.pen !== p || o.slot !== i || !S.includes(o))) p.feedBy[i] = null; });
     p.lickBy.forEach((o, i) => { if (o && (o.dead || o.state !== 'lick' || o.pen !== p || o.lslot !== i || !S.includes(o))) p.lickBy[i] = null; });
@@ -8089,6 +8101,7 @@ function trainRec(slot, role) {   // this journey's training for one slot's dog 
 function dogStats(d) {
   const B = roleOf(d.role), lv = d.lv || {}; d.kk = {};
   for (const t of TRAITS) { const P = T.traits[t.id]; d.kk[t.id] = (1 + P.spread * (B[t.id] - 2)) * (1 + P.per * (lv[t.id] || 0)); }
+  if (d.size < 1) { const k = clamp((d.size - T.litter.size) / (1 - T.litter.size), 0, 1); for (const t of ['speed', 'bark', 'jump']) d.kk[t] *= lerp(T.litter[t], 1, k); }   // THE LITTER: a pup (growing)
 }
 onReset(() => { G.train = {}; for (const d of G.dogs) { d.tr = trainRec(d.player.slot, d.role); d.lv = d.tr.lv; dogStats(d); } }, 320);   // TRAINING: a new journey, a fresh start
 const dogK = (d, t) => (d && d.kk && d.kk[t]) || 1;
@@ -8280,9 +8293,10 @@ function heldDogInput(d, inp, dt) {
 }
 function barkFx(d) {   // what a bark looks and sounds like (a guest plays its own dog's at once: netPredPress)
   d.barkAnim = 0.3;
-  Sound.bark(d.pitch, panOf(d.x, d.z), d.models.voice);   // (its breed's)
+  const pup = d.size < 1;   // THE LITTER: a yip
+  Sound.bark(d.pitch * (pup ? T.litter.pitch : 1), panOf(d.x, d.z), d.models.voice);   // (its breed's)
   spawnRing(d.x, d.y, d.z, barkR(d), d.color);
-  floatText('WOOF!', d.x, d.y + 1.6, d.z, d.color);
+  floatText(pup ? 'YIP!' : 'WOOF!', d.x, d.y + (pup ? 1 : 1.6), d.z, d.color);
 }
 function startHop(d, nx, nz, v) {   // (nx, nz) points from the fence back to the dog; it leaps the other way
   d.hopDur = 0.42; d.hopH = 1.25; d.jumped = false;
@@ -8306,7 +8320,7 @@ function startJump(d) {
   return true;
 }
 function jumpFx(d, vault) { SFX.boing(panOf(d.x, d.z), vault ? 0.12 : 0.08, vault ? 1.5 : 1.8); }
-function freeToHop(d) { return !d.holding && !byTrough(d) && !inSea(d.x, d.z); }   // (SAILING: nor the boat's rail: over it is a jump, on purpose)   // holding an animal or a gate, or at the troughs, you stop at fences
+function freeToHop(d) { return !d.holding && !byTrough(d) && !inSea(d.x, d.z) && !(d.size < 1); }   // (SAILING: nor the boat's rail: over it is a jump, on purpose)   // holding an animal or a gate, or at the troughs, you stop at fences
 function byTrough(d) {   // the fence by a pen's troughs can't be hopped (refill over it)
   for (const p of pens) {
     if (Math.abs(d.x - p.x) > p.R + 4 || Math.abs(d.z - p.z) > p.R + 4) continue;
@@ -11638,8 +11652,8 @@ expose(() => ({ SNAKES, updateSnakes, snakeScare, resetSnakes, syncSnakes }));  
 // =====================================================================
 const ROPES = [];
 const ROPE_SUB = 2, ROPE_RAD = 6;   // drawn: rings per link, sides round
-function makeRope(i, x, z, a, s) {
-  const K = T.rope, n = K.n, R = { i, isRope: true, s, hx: x, hz: z, n, home: new Float64Array(n * 2), x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n),
+function makeRope(i, x, z, a, s, n = T.rope.n) {   // (n: THE LITTER's is short)
+  const K = T.rope, R = { i, isRope: true, s, hx: x, hz: z, n, home: new Float64Array(n * 2), x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n),
     px: new Float64Array(n), py: new Float64Array(n), pz: new Float64Array(n), gy: new Float64Array(n), pin: new Int8Array(n), holders: [], tug: null, tugCd: 0, live: 0, ver: 0, cx: x, cz: z, rad: 1, wave: 1, found: false };
   // coiled on the ground: a loose spiral, the end tucked out at the side
   let r = 0.42, th = 0;
@@ -11702,7 +11716,8 @@ function ropeMouth(d, out) {
   if (d.isWild) return wildNeck(d, out);   // WILD RAMS: round his horns
   if (d.npc && !d.isChamp) { out.x = d.x + fx * 0.75; out.z = d.z + fz * 0.75; out.y = groundY(d.x, d.z) + 1.05; return out; }   // HANK (VAGABOND): in his hands (TRIALS: the champion's a dog: in his jaws)
   const hop = d.hopT > 0 ? Math.sin((1 - d.hopT / d.hopDur) * Math.PI) * (d.hopH || 1.25) : 0, lunge = d.pounceT > 0 ? Math.sin((1 - d.pounceT / T.pounceTime) * Math.PI) * 0.7 : 0;
-  out.x = d.x + fx * K.reach; out.z = d.z + fz * K.reach; out.y = groundY(d.x, d.z) + K.mouthY + hop + lunge;
+  const sz = d.size || 1;   // (THE LITTER: a pup's wee jaws)
+  out.x = d.x + fx * K.reach * sz; out.z = d.z + fz * K.reach * sz; out.y = groundY(d.x, d.z) + K.mouthY * sz + hop + lunge * sz;
   return out;
 }
 const _rmA = { x: 0, y: 0, z: 0 }, _rmB = { x: 0, y: 0, z: 0 }, _rmP = [0, 1, 2, 3, 4].map(() => ({ x: 0, y: 0, z: 0 })), _rTmp = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -11710,7 +11725,7 @@ const _rmA = { x: 0, y: 0, z: 0 }, _rmB = { x: 0, y: 0, z: 0 }, _rmP = [0, 1, 2,
 function ropeGrip(d, mx, mz, best) {
   let out = null; const K = T.rope;
   for (const R of ROPES) {
-    if (Math.abs(R.cx - mx) > R.rad + 2.5 || Math.abs(R.cz - mz) > R.rad + 2.5) continue;
+    if (R.off || Math.abs(R.cx - mx) > R.rad + 2.5 || Math.abs(R.cz - mz) > R.rad + 2.5) continue;   // (off: THE LITTER's, put away)
     const others = G.dogs.filter(o => o !== d && o.holding === R), np = ropeNpc(R); if (np) others.push(np);
     for (let k = 0; k < R.n; k++) {
       if (R.y[k] - R.gy[k] > 1.6 || others.some(o => Math.abs(o.ropeI - k) < K.near)) continue;
@@ -11752,6 +11767,7 @@ function ropeShake(R, d) {
 // in step(), after the dogs: tugs of war, then the rope itself (while anything's near it or it's still moving)
 function updateRopes(dt) {
   for (const R of ROPES) {
+    if (R.off) continue;   // (THE LITTER's, put away)
     R.holders.length = 0;
     for (const d of G.dogs) if (d.holding === R) R.holders.push(d);
     const np = ropeNpc(R); if (np) R.holders.push(np);
@@ -12013,7 +12029,7 @@ function hankTugEnd(R, won, ax, az, hk = HANK) {   // (hk: the VAGABOND too: vag
   hk.rope = null; hk.ropeI = -1; hk.tugK = 0; hk.goal = null; hk.ropeAgain = G.time + T.rope.tug.hank.again;
   if (won == null) return;
   if (won) { floatText('WIN!', hk.x, hk.y + 2.8, hk.z, hk.color, 1.6); hank(null, pick(["Ha! Still got it!", "Ye'll need more dogs than that!"]), { force: true }); }
-  else { hk.stumble = 0.8; hk.vx = ax * 3; hk.vz = az * 3; floatText('OOF!', hk.x, hk.y + 2.8, hk.z, '#ffffff', 1.4); hank(null, pick(["Ach! Strong dogs!", "Fair beat me, ye did!"]), { force: true }); }
+  else { hk.stumble = 0.8; hk.vx = ax * 3; hk.vz = az * 3; floatText('OOF!', hk.x, hk.y + 2.8, hk.z, '#ffffff', 1.4); if (!litterLaugh()) hank(null, pick(["Ach! Strong dogs!", "Fair beat me, ye did!"]), { force: true }); }   // (THE LITTER: a laugh, and a thought)
 }
 // what it looks and sounds like (relayed online: fxDef in ONLINE CO-OP)
 function ropeFx(kind, x, z, a) {
@@ -12022,7 +12038,7 @@ function ropeFx(kind, x, z, a) {
   else if (kind === 'shake') { burst(x, y + 0.5, z, 3, '#e8dcc0', { speed: 1.6, up: 1.4, size: 0.14, life: 0.4, grav: -4 }); }
   else if (kind === 'tug') { floatText('TUG!', x, y + 2.2, z, '#ffd36b', 1.6); SFX.thud(pan, 0.3); Sound.growl(pan, 0.16); shakeCam(0.12); spawnRing(x, y, z, 2.5, '#ffd36b', 0.5); }
   else if (kind === 'win') { confetti(x, y + 1, z, 30); Sound.chime([0, 4, 7, 12], 660, 0.14); SFX.thud(pan, 0.35); shakeCam(0.2); }
-  else if (kind === 'beat') { const R = ROPES[a]; if (R) R.draw.beatAt = performance.now(); SFX.thud(pan, 0.1); }   // the knot pulses (a: which rope)
+  else if (kind === 'beat') { const R = ROPES[a]; if (R && R.draw) R.draw.beatAt = performance.now(); SFX.thud(pan, 0.1); }   // the knot pulses (a: which rope)
   else if (kind === 'heave') { spawnRing(x, y, z, 1.1, a, 0.35); burst(x, y + 0.1, z, 5, '#e8dcc0', { speed: 2, up: 1, size: 0.24, life: 0.45, grav: 0 }); SFX.thud(pan, 0.22); }   // on the beat (a: colour)
   else if (kind === 'team') { floatText('TEAM HEAVE!', x, y + 2.4, z, a, 1.5); spawnRing(x, y, z, 2.6, a, 0.5); Sound.chime([0, 7], 523, 0.12); shakeCam(0.15); }
   else if (kind === 'stum') { floatText('OOF!', x, y + a, z, '#ffffff', 1.2); burst(x, y + 0.2, z, 6, '#e8dcc0', { speed: 2.2, up: 1.4, size: 0.24, life: 0.5, grav: -2 }); SFX.thud(pan, 0.3); Sound.chime([7, 0], 330, 0.08); }   // over-yanked (a: text height)
@@ -12062,7 +12078,8 @@ const _rcr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 
 function syncRopes(dt) {
   const K = T.rope, guest = NET.role === 'guest';
   for (const R of ROPES) {
-    const D = R.draw, far = Math.hypot(R.cx - cam.x, R.cz - cam.z) > cam.view * 2 + 20;
+    const D = R.draw; if (!D) continue;   // (THE LITTER's: made the first time it's out)
+    const far = R.off || Math.hypot(R.cx - cam.x, R.cz - cam.z) > cam.view * 2 + 20;
     D.m.visible = !far; for (const e of D.ends) e.visible = !far;
     if (far) { D.rag.visible = false; for (const l of D.lines) l.visible = false; continue; }
     // the nodes as drawn: the sim's (a guest eases to the host's), a held one at the jaws as drawn
@@ -12113,6 +12130,7 @@ function drawRopeOverlay() {
   if (G.mode !== 'play') return;
   const mine = d => { if (NET.role === 'guest') { const L = d.player && netLocalOf(d.player.slot); return L ? { kind: L.kind || 'pad' } : null; } return d.player && d.player.kind !== 'net' ? d.player : null; }, now = performance.now();   // this screen's own dog: its player (for the keys)
   for (const R of ROPES) {
+    if (R.off || !R.draw) continue;   // (THE LITTER's, put away)
     if (R.tug) {
       const d = G.dogs.find(d => d.holding === R && mine(d)); if (!d) continue;
       const k = R.tug.k, [px, py, pz] = proj(R.x[k], R.y[k] + 1.7, R.z[k]); if (pz > 1) continue;
@@ -15933,6 +15951,7 @@ expose(() => ({ yardGrow, yardRoom, yardAt, yardLine, yardStep, syncYard, buildY
 function crossed(prev, now, h) { return prev <= now ? (prev < h && now >= h) : (prev < h || now >= h); }
 const hourLen = (h = G.clock.hour) => isNight(h) ? T.hourSec : T.dayHourSec;   // real s per in-game hour
 function stepClock(dt) {
+  if (G.litter) return 0;   // THE LITTER: the sun waits
   if (G.tut) return dt / hourLen() * (G.tut.time || 0);   // TUTORIAL: the sun waits (a lesson may let the hours' work go on: eating, drinking)
   const mul = (G.ff ? T.ffMul : 1) * (TRIAL.ev ? T.trial.clock : 1), dtH = dt / hourLen() * mul;   // (TRIALS: an event on: the day waits)
   const prev = G.clock.hour; let now = prev + dtH;
@@ -16040,7 +16059,7 @@ function updateCamera(dt, snap = false) {
     need = Math.max(need, my * 2 + 12, (mx * 2 + 14) / aspect);
   }
   if (G.mode === 'title') need = 30;
-  need = clamp(need, T.viewMin * (G.mode === 'title' ? 0.85 : 1), T.viewMax);
+  need = clamp(need, T.viewMin * (G.mode === 'title' ? 0.85 : 1), T.viewMax) * litterView();   // (THE LITTER: in close on the pups)
   if (SEA.on && !SEA.docked) { const c = boatXZ(3, 0); tx = c.x; tz = c.z; need = T.sea.view[0]; }   // SAILING, under way: the boat (the chase camera takes it from there: seaCam)
   else if (SEA.on && inSea(tx, tz) && !(isleSdf(tx, tz) > -2.5 && deckSdf(tx, tz) < -2)) need = Math.max(need, T.sea.view[0] * 0.85);   // (ashore on an island: as on the land)
   const k = snap ? 1 : 1 - Math.exp(-dt * 4);
@@ -17388,14 +17407,14 @@ const hintQ = []; let hintT = 0, hintAge = 0, hintLeft = '';
 const HINT_MIN = 12;   // s: the shortest a hint's up, and what each gets while more wait
 const hintLen = h => clamp(7 + h.replace(/<[^>]+>/g, '').length * 0.1, HINT_MIN, 22);   // s on screen: longer to read, longer up
 function hint(key) {
-  if (G.tut) return;   // TUTORIAL: its card says it
+  if (G.tut || G.litter) return;   // TUTORIAL: its card says it (THE LITTER: Hank does)
   if (key === 'gate-opened') { if (!G.hints.herd) { hint('herd'); ['modes', 'bark', 'pounce', 'grab', 'travel', 'lie'].forEach((k, i) => setTimeout(() => hint(k), (i + 1) * (HINT_MIN + 1) * 1000)); } return; }
   if (key === 'bark-used') { G.hints.bark = true; return; }
   if (key === 'pounce-used' || key === 'grab-used') { G.hints[key.slice(0, -5)] = true; return; }
   if (G.hints[key] || !HINTS[key]) return; G.hints[key] = true; hintQ.push(key);
 }
 function updateHints(dt) {
-  const el = $('hint'), held = G.mode !== 'play' || G.paused || menuUp() || BARN.open || !!G.tut || document.body.classList.contains('modal');   // hidden: the clock waits (TUTORIAL: its card's up)
+  const el = $('hint'), held = G.mode !== 'play' || G.paused || menuUp() || BARN.open || !!G.tut || !!G.litter || document.body.classList.contains('modal');   // hidden: the clock waits (TUTORIAL: its card's up)
   const toastUp = updateToasts(dt); if (el.classList.contains('wait') !== toastUp) el.classList.toggle('wait', toastUp);   // a toast up: the hint steps aside, its clock waits
   if (hintT > 0) {
     if (held || toastUp) return;
@@ -18087,6 +18106,7 @@ function hankGoal() {
   const pfg = passFireGoal(); if (pfg && pfg.light) return pfg;   // MOUNTAIN PASS: a fire to light, first of all
   const cg = careGoal(); if (cg) return cg;       // VET: a patient, or (nothing else to do: buryCan) a body to bury
   const rpg = hankRopeGoal(); if (rpg) return rpg;   // ROPES: a dog's brought him the rope
+  const lg = litterHankGoal(); if (lg) return lg;   // THE LITTER: among the pups; at the gate
   const shg = shearGoal(); if (shg) return shg;   // shearing: in the pen, by the sheep he's after (only burials wait for it)
   if (pfg) return pfg;   // MOUNTAIN PASS: by night, by the fire
   const live = G.sheep.filter(s => !s.dead && !s.grabbed);
@@ -18418,7 +18438,7 @@ function onLambsBorn(born) {
 }
 // a few times a second while you play: the herding commands, a scattered flock, the launcher...
 function hankWatch(dt) {
-  const hk = HANK;
+  const hk = HANK; if (G.litter) return;   // (THE LITTER: no flock to watch yet)
   hankNap(dt); if (hk.asleep) return;
   hankCommand(dt);
   hk.watchT -= dt; if (hk.watchT > 0) return; hk.watchT = 0.25;
@@ -21033,7 +21053,7 @@ function loadPlain(o, r, skip) {
   for (const k in r) { const v = r[k], was = o[k]; if (!plainV(v) || skip && skip.includes(k)) continue; if (was === undefined || was === null || typeof was === typeof v) o[k] = v; }
   return o;
 }
-const journeyCan = () => G.mode === 'play' && NET.role !== 'guest' && !JOURNEY.off && !G.tut;   // (TUTORIAL: not a journey yet)
+const journeyCan = () => G.mode === 'play' && NET.role !== 'guest' && !JOURNEY.off && !G.tut && !G.litter;   // (TUTORIAL, THE LITTER: not a journey yet)
 function journeyRead() {
   try {
     let j = JSON.parse(localStorage.getItem(JOURNEY_KEY) || 'null');
@@ -27095,7 +27115,7 @@ onSave('wild', () => T.wild.on ? { seed: WILD.seed, left: WILDS.map(W => W.kind 
 function devWild() {
   const d = G.dogs[0]; if (!d || SEA.on) return;
   const W = WILDS.find(o => o.kind === 'wild' && Math.hypot(o.x - d.x, o.z - d.z) < 20);
-  if (W) { let R = ROPES.find(r => d.holding === r); if (!R) { R = ROPES.reduce((b, r) => !b || Math.hypot(r.cx - d.x, r.cz - d.z) < Math.hypot(b.cx - d.x, b.cz - d.z) ? r : b, null); }
+  if (W) { let R = ROPES.find(r => d.holding === r); if (!R) { R = ROPES.filter(r => !r.off).reduce((b, r) => !b || Math.hypot(r.cx - d.x, r.cz - d.z) < Math.hypot(b.cx - d.x, b.cz - d.z) ? r : b, null); }
     if (R && W.state !== 'led') { wildUnrope(W); W.rope = R; W.ropeI = R.n - 1; R.wild = W; W.state = 'led'; toast('♈ 🪢', ''); } return; }
   const a = d.yaw, x = d.x + Math.sin(a) * 9, z = d.z + Math.cos(a) * 9; makeWild({ x, z, yaw: a + Math.PI });
 }
@@ -31143,6 +31163,264 @@ function drawTutOverlay() {
 expose(() => ({ TUT, TUT_L, TUT_KEY, tutStart, tutEnd, tutWant, tutLesson, tutOut }));   // TUTORIAL
 
 // =====================================================================
+// THE LITTER — every new journey opens in a puppy pen by the Desert Corral (G.litter while it's on; LITTER, T.litter). Every dog's a pup
+// (d.size: drawn small, slower, a yip; friends who join meanwhile too), Hank's in among them choosing one: from pup to pup, on his knees
+// by one (LITTER.kn). A rope lies in the pen (LITTER.R; R.cue: "grab me"). The way out: a pup brings it to Hank, his tug as ever
+// (hankRope), rigged (HANK.str; pups on it drift back; won in T.litter.hold s, or the knot near his line, whatever: holding on's enough;
+// heaving's quicker, on the beat more). He laughs, has a thought (litterLaugh), opens the gate; a pup through it grows up. Then the practice if it's
+// due, else the journey as ever (litterEnd). Meanwhile the sun waits (stepClock), no hints, nothing saved (journeyCan), Hank watches
+// nothing else (hankWatch). ⏩ (the HUD's, the pause screen's, Ⓨ there) skips it. Not under ?sim / ?debug / a dev jump / ?join, nor a
+// journey carried on (litterDue); GAME.litterStart and the dev menu's 🐕 anyway. The pen and rope: made the first time (three.js takes
+// dice), up a while after as scenery, gone once no dog's by and they're off screen (litterTidy). Online: the host runs it, guests draw it.
+// =====================================================================
+const LITTER = { want: false, on: false, ph: '', gate: 0, kn: false, knK: 0, x: 0, z: 0, ga: 0, nx: 1, nz: 0, gx: 0, gz: 0, segs: [], gseg: null, hinge: null, gl: 0, gc: 0, gs: 1,
+  R: null, g: null, leaf: null, cols: false, colG: false, body: false, skip: '', carry: null, tidyT: 0 };
+const LIT_PH = new Set(['pick', 'won', 'gate', 'out']);   // (the litter's on: the HUD's ⏩, the camera in close)
+// beside the corral (CAMPS[0]) along the trail, clear of its fence, the trail, water, rock, mud and what grows there; its gate toward the trail
+function litterSpot() {
+  const c = CAMPS[0], K = T.litter, r = K.r, d0 = c.R + r + K.gap, things = [...PLANTS, ...SALT_ROCKS, ...DIGS, ...APPLE_TREES];
+  const ok = (x, z) => {
+    if (sdfAt(x, z) < 2 || Math.abs(trailInfo(x, z).lat) < r + 3 || mudAt(x, z, r + 1) || brambleAt(x, z, r + 1) || things.some(o => Math.hypot(o.x - x, o.z - z) < r + 1.2) || ROPES.some(R => Math.hypot(R.hx - x, R.hz - z) < r + 3)) return false;
+    let lo = 1e9, hi = -1e9;
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * TAU, px = x + Math.cos(a) * (r + 1), pz = z + Math.sin(a) * (r + 1);
+      if (sdfAt(px, pz) < 1.5 || overWater(px, pz) || wetAt(px, pz) || penAt(px, pz)) return false;
+      const h = terrainH(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h);
+    }
+    return hi - lo < 1.2;
+  };
+  for (const sg of [1, -1]) for (const l of [3, 0, 6, -3]) for (const dd of [0, 2, 4]) { const t = (d0 + dd) * sg, x = c.x + c.tx * t + c.nx * l, z = c.z + c.tz * t + c.nz * l; if (ok(x, z)) return { x, z }; }
+  return { x: c.x + c.tx * d0 + c.nx * 3, z: c.z + c.tz * d0 + c.nz * 3 };
+}
+{   // the pen's fence (a ring, its gateway toward the trail: the gate hinged at A), its rope coiled at the back. No dice: the same on every screen
+  const Q = LITTER, K = T.litter, c = CAMPS[0], q = litterSpot();
+  Q.x = q.x; Q.z = q.z; Q.ga = Math.atan2(c.nz, c.nx); Q.nx = Math.cos(Q.ga); Q.nz = Math.sin(Q.ga); Q.gx = Q.x + Q.nx * K.r; Q.gz = Q.z + Q.nz * K.r;
+  const gh = (K.gw / 2) / K.r, N = 14, a0 = Q.ga + gh, a1 = Q.ga + TAU - gh, pt = a => ({ x: Q.x + Math.cos(a) * K.r, z: Q.z + Math.sin(a) * K.r });
+  for (let k = 0; k < N; k++) { const A = pt(lerp(a0, a1, k / N)), B = pt(lerp(a0, a1, (k + 1) / N)); Q.segs.push({ ax: A.x, az: A.z, bx: B.x, bz: B.z }); }
+  const A = pt(Q.ga - gh), B = pt(Q.ga + gh);
+  Q.hinge = A; Q.gl = Math.hypot(B.x - A.x, B.z - A.z); Q.gc = Math.atan2(B.z - A.z, B.x - A.x); Q.gseg = { ax: A.x, az: A.z, bx: B.x, bz: B.z };
+  const mid = a => Math.hypot(A.x + Math.cos(a) * Q.gl / 2 - Q.x, A.z + Math.sin(a) * Q.gl / 2 - Q.z); Q.gs = mid(Q.gc + 0.4) > mid(Q.gc - 0.4) ? 1 : -1;   // (it swings out)
+  const R = Q.R = makeRope(ROPES.length, Q.x - Q.nx * 2.6, Q.z - Q.nz * 2.6, 0.7, c.s, K.rope);
+  R.off = true; R.litter = true; ROPES.push(R); resetRope(R);
+}
+// the first time it's up: a low fence, the gate, straw, a basket (lazily: three.js takes dice)
+function litterBuild() {
+  const Q = LITTER, K = T.litter; if (Q.g) return;
+  const g = Q.g = new THREE.Group(); scene.add(g);
+  const parts = [], gy = (x, z) => groundY(x, z);
+  for (const s of Q.segs) {
+    const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz), a = Math.atan2(dz, dx), mx = (s.ax + s.bx) / 2, mz = (s.az + s.bz) / 2, y = (gy(s.ax, s.az) + gy(s.bx, s.bz)) / 2;
+    for (const h of [0.28, 0.56]) parts.push(P(BOX(L + 0.08, 0.1, 0.07), '#b07a46', { r: [0, -a, 0], p: [mx, y + h, mz] }));
+    parts.push(P(CYL(0.08, 0.09, 0.8, 6), '#7a5230', { p: [s.ax, gy(s.ax, s.az) + 0.36, s.az] }));
+  }
+  const e = Q.segs[Q.segs.length - 1]; parts.push(P(CYL(0.08, 0.09, 0.8, 6), '#7a5230', { p: [e.bx, gy(e.bx, e.bz) + 0.36, e.bz] }));
+  const bk = Q.ga + Math.PI + 0.95, bx = Q.x + Math.cos(bk) * 3.3, bz = Q.z + Math.sin(bk) * 3.3, by = gy(bx, bz);   // their basket
+  parts.push(P(new THREE.TorusGeometry(0.62, 0.15, 6, 16).rotateX(Math.PI / 2), '#a8743e', { p: [bx, by + 0.14, bz] }), P(CYL(0.64, 0.64, 0.08, 16), '#e9d6b0', { p: [bx, by + 0.06, bz] }));
+  part(g, merge(...parts));
+  const fl = new THREE.CircleGeometry(K.r - 0.1, 30).rotateX(-Math.PI / 2), pa = fl.attributes.position;   // straw, draped on the ground
+  for (let i = 0; i < pa.count; i++) { const x = Q.x + pa.getX(i), z = Q.z + pa.getZ(i); pa.setXYZ(i, x, gy(x, z) + 0.05, z); }
+  fl.computeVertexNormals();
+  const floor = new THREE.Mesh(fl, new THREE.MeshToonMaterial({ color: '#d9bb72', gradientMap: TOON_GRAD })); floor.receiveShadow = true; g.add(floor);
+  const tufts = []; for (let k = 0; k < 9; k++) { const a = k * 2.4, r = (K.r - 1.2) * Math.sqrt((k + 0.5) / 9), x = Q.x + Math.cos(a) * r, z = Q.z + Math.sin(a) * r; tufts.push(P(CONE(0.2, 0.2, 5), '#e8c770', { p: [x, gy(x, z) + 0.12, z] })); }
+  part(g, merge(...tufts), { outline: false, shadow: false });
+  const lf = Q.leaf = new THREE.Group(); lf.position.set(Q.hinge.x, gy(Q.hinge.x, Q.hinge.z), Q.hinge.z); g.add(lf);
+  const lo = new THREE.Group(); lo.scale.set(1, 0.62, 1); lf.add(lo); part(lo, gateLeafGeo(Q.gl));   // (a pup-high farm gate)
+  lf.rotation.y = -Q.gc;
+}
+// its fence (and the gate, shut) in staticFences while it's up: every screen (a guest's dog guesses where it can go: netPredMove)
+function litterCols() {
+  const Q = LITTER, on = Q.on, gt = on && Q.gate < 0.3;
+  if (on !== Q.cols) { Q.cols = on; for (const s of Q.segs) { const i = staticFences.indexOf(s); if (on && i < 0) staticFences.push(s); else if (!on && i >= 0) staticFences.splice(i, 1); } }
+  if (gt !== Q.colG) { Q.colG = gt; const i = staticFences.indexOf(Q.gseg); if (gt && i < 0) staticFences.push(Q.gseg); else if (!gt && i >= 0) staticFences.splice(i, 1); }
+}
+function litterShow(on) {   // (NET: a guest's, as the host's goes up or comes down)
+  const Q = LITTER; Q.on = !!on;
+  if (Q.on) litterBuild();
+  if (Q.g) Q.g.visible = Q.on;
+  litterCols();
+}
+function litterRope(on) {   // out, or back in its coil out of sight
+  const R = LITTER.R; on = !!on;
+  if (on && !R.draw) ropeMesh(R);
+  if (on === !R.off) return;
+  if (!on) { if (HANK.rope === R) { if (R.tug) tugEnd(R, 0); else hankTugEnd(R, null); } if (HANK.ropeWant === R) HANK.ropeWant = null; resetRope(R); R.cue = false; }
+  R.off = !on;
+}
+function litterHide() { const Q = LITTER; litterRope(false); litterShow(false); Q.ph = ''; Q.gate = 0; Q.kn = false; }
+const litterDue = () => LITTER.want && !JOURNEY.saved && NET.role !== 'guest' && !SEA.on && G.mode === 'play';
+const litterView = () => LITTER.on && LIT_PH.has(LITTER.ph) ? T.litter.view : 1;
+// a dog into the pen, a pup (k: its place, by the gate)
+function litterPup(d, k) {
+  const U = G.litter, Q = LITTER, K = T.litter;
+  if (d.holding) releaseHold(d, false);
+  const a = Q.ga + (k - (G.dogs.length - 1) / 2) * 0.6, r = K.r * 0.5;
+  Object.assign(d, { x: Q.x + Math.cos(a) * r, z: Q.z + Math.sin(a) * r, vx: 0, vz: 0, pounceT: 0, hopT: 0, stunT: 0, stamina: 1, exhausted: false, size: K.size });
+  d.y = groundY(d.x, d.z); d.yaw = Math.atan2(Q.x - d.x, Q.z - d.z); dogStats(d); U.pups.add(d);
+  HANK.pending = HANK.pending.filter(q => q.id !== 'over_here');   // (HANK: as a dog joins, or the journey starts: litterEnd)
+}
+function litterGrown(d) { if (d.size !== undefined) { d.size = undefined; dogStats(d); } }
+// startGame (a new journey: litterDue), GAME.litterStart, the dev menu: true: it's on
+function litterStart() {
+  if (G.litter || G.tut || G.mode !== 'play' || SEA.on || NET.role === 'guest' || !G.dogs.length) return false;
+  const Q = LITTER, K = T.litter, hk = HANK, R = Q.R;
+  if (hk.rope) { if (hk.rope.tug) tugEnd(hk.rope, 0); else hankTugEnd(hk.rope, null); }
+  hk.ropeWant = null;
+  for (const d of G.dogs) if (d.holding === R) releaseHold(d, false);
+  Q.gate = 0; litterShow(true); litterRope(true); resetRope(R); R.cue = true;
+  G.litter = { t: 0, pups: new Set(), grow: new Map(), grown: new Set(), hs: 'look', lT: K.look, kT: 0, wT: 0, pi: 0, kd: null, face: null, nagT: K.nag, nagN: 0, prog: 0, won: false, wonT: 0, gT: 0, opening: false, outT: 0, outSaid: false, endT: 0 };
+  Q.ph = 'pick'; Q.kn = false;
+  G.dogs.forEach((d, k) => litterPup(d, k));
+  Object.assign(hk, { x: Q.x - Q.nx * 0.6, z: Q.z - Q.nz * 0.6, vx: 0, vz: 0, goal: null, asleep: false, stumble: 0, easeAt: null, ropeAgain: 0, str: K.str, yaw: Q.ga });
+  hk.y = groundY(hk.x, hk.z);
+  hank(null, "Now then. Which o' ye?", { force: true, delay: 1.5 });
+  return true;
+}
+// Hank's eye: the pup he's after, the spot by it (his side, in the pen)
+function litterPick() { const L = G.dogs.filter(d => !d.air && !d.heldBy); return L.length ? L[G.litter.pi % L.length] : null; }
+function litterBy(d) {
+  const Q = LITTER, hk = HANK, dx = hk.x - d.x, dz = hk.z - d.z, l = Math.hypot(dx, dz) || 1;
+  let x = d.x + dx / l * 1.1, z = d.z + dz / l * 1.1; const ox = x - Q.x, oz = z - Q.z, o = Math.hypot(ox, oz), m = T.litter.r - 0.8;
+  if (o > m) { x = Q.x + ox / o * m; z = Q.z + oz / o * m; }
+  return { x, z };
+}
+// hankGoal (after a rope brought him): among the pups, still while one has the rope; at the gate; out by it
+function litterHankGoal() {
+  const U = G.litter; if (!U) return null;
+  const Q = LITTER, hk = HANK, K = T.litter, here = face => ({ x: hk.x, z: hk.z, stop: 9, noShy: true, face });
+  if (Q.ph === 'pick') {
+    const d = litterPick();
+    if (U.hs === 'walk' && d) { const s = litterBy(d); return { x: s.x, z: s.z, stop: 0.25, noShy: true, face: d }; }
+    return here(U.face || (U.hs === 'kneel' ? U.kd : d));
+  }
+  if (Q.ph === 'won') return here(null);
+  if (Q.ph === 'gate') return { x: Q.gx - Q.nx * 1.3, z: Q.gz - Q.nz * 1.3, stop: 0.3, noShy: true, face: { x: Q.gx, z: Q.gz } };
+  if (Q.ph === 'out') {
+    if (Math.hypot(hk.x - Q.x, hk.z - Q.z) < K.r + 0.8) return { x: Q.gx + Q.nx * 2.6, z: Q.gz + Q.nz * 2.6, stop: 0.4, noShy: true };   // (out through the gateway)
+    return { x: Q.gx + Q.nx * 2.4 - Q.nz * 2.2, z: Q.gz + Q.nz * 2.4 + Q.nx * 2.2, stop: 0.5, noShy: true, face: { x: Q.x, z: Q.z } };   // (by it, the latch side)
+  }
+  return null;
+}
+// hankTugEnd, lost: the litter's line instead (true: it's said)
+function litterLaugh() {
+  const U = G.litter; if (!U || U.won) return false;
+  U.won = true; U.wonT = 0; LITTER.ph = 'won'; LITTER.kn = false;
+  HANK.ropeAgain = G.time + 1e6;   // (no more tugs till it's over)
+  litterFx('laugh', HANK.x, HANK.z);
+  hank(null, 'Ho ho! Ye win!', { force: true });
+  hank(null, 'What else could you use this rope for, I wonder?', { force: true, delay: 2.2 });
+  return true;
+}
+// in step(), before the ropes: new pups, kept in (a jump doesn't clear it), grown past the gate; the tug rigged; Hank's turn
+function updateLitter(dt) {
+  const U = G.litter, Q = LITTER, K = T.litter, R = Q.R, hk = HANK;
+  if (!U) { litterTidy(dt); return; }
+  if (SEA.on) { litterEnd(true); return; }
+  U.t += dt;
+  G.dogs.forEach((d, k) => { if (!U.pups.has(d)) litterPup(d, k); });   // (a friend joins: a pup too)
+  for (const d of G.dogs) {
+    if (U.grown.has(d) || d.heldBy) continue;
+    const ox = d.x - Q.x, oz = d.z - Q.z, o = Math.hypot(ox, oz) || 1e-6;
+    if (Q.gate < 0.3) { if (o > K.r - 0.4) { d.x = Q.x + ox / o * (K.r - 0.4); d.z = Q.z + oz / o * (K.r - 0.4); } continue; }
+    if (!U.grow.has(d) && o > K.r + 0.5) { U.grow.set(d, 0); litterFx('grow', d.x, d.z, d.color); }
+    if (U.grow.has(d)) { const t = Math.min(1, U.grow.get(d) + dt / K.grow); U.grow.set(d, t); d.size = lerp(K.size, 1, smooth(0, 1, t)); if (t >= 1) { U.grown.add(d); d.size = undefined; } dogStats(d); }
+  }
+  // the tug: holding on's enough (they drift back, he gives), he never wins; all let go: nobody has (he'd laugh)
+  if (R.tug && hk.rope === R) {
+    const on = G.dogs.filter(d => d.holding === R), Tg = R.tug;
+    if (!on.length) { tugEnd(R, 0); hk.ropeAgain = G.time + 1; }
+    else {
+      const hs = tugSideOfEnd(Tg, hk), off = (R.x[Tg.k] - Tg.sx) * Tg.ux + (R.z[Tg.k] - Tg.sz) * Tg.uz, hv = on.reduce((t, d) => t + (d.tugK || 0), 0);
+      if ((U.prog += dt / K.hold * (1 + K.heave * hv)) >= 1 || off * hs > T.rope.tug.win * K.near) tugEnd(R, -hs);
+      else {
+        for (const d of on) { d.stamina = 1; d.exhausted = false; const sd = tugSide(R, d); d.x += sd * Tg.ux * K.drift * dt; d.z += sd * Tg.uz * K.drift * dt; collideFences(d, T.dogR); }
+        hk.x -= hs * Tg.ux * K.pull * hv * dt; hk.z -= hs * Tg.uz * K.pull * hv * dt; collideFences(hk, T.hankR);   // (a heave: he lurches in)
+      }
+    }
+  } else U.prog = 0;
+  if (Q.ph === 'pick') {   // from pup to pup, on his knees by one; still, a pup with the rope (bring it here); a nag, nobody on it
+    const held = G.dogs.find(d => d.holding === R);
+    if (held || hk.rope || hk.ropeWant) { U.hs = 'look'; U.lT = K.look; U.face = held || null; Q.kn = false; U.nagT = K.nag; return; }
+    U.face = null;
+    if ((U.nagT -= dt) <= 0) { U.nagT = K.nagAgain; hank(null, U.nagN++ % 2 ? 'That rope, pup! Fetch!' : 'Bring us that rope!', { force: true }); }
+    if (U.hs === 'kneel') { if ((U.kT -= dt) <= 0) { U.hs = 'look'; U.lT = K.look; U.pi++; Q.kn = false; } }
+    else if (U.hs === 'look') { if ((U.lT -= dt) <= 0) { U.hs = 'walk'; U.wT = 0; } }
+    else { const d = litterPick(); if (!d) return; const s = litterBy(d); U.wT += dt;
+      if (Math.hypot(s.x - hk.x, s.z - hk.z) < 0.5) { U.hs = 'kneel'; U.kT = K.kneel; U.kd = d; Q.kn = true; }
+      else if (U.wT > 5) { U.hs = 'look'; U.lT = K.look; U.pi++; } }
+  } else if (Q.ph === 'won') { if ((U.wonT += dt) > K.laugh) { Q.ph = 'gate'; U.gT = 0; } }
+  else if (Q.ph === 'gate') {   // to the gate (inside), open it
+    U.gT += dt;
+    if (!U.opening && (Math.hypot(hk.x - (Q.gx - Q.nx * 1.3), hk.z - (Q.gz - Q.nz * 1.3)) < 0.7 || U.gT > 8)) { U.opening = true; litterFx('gate', Q.gx, Q.gz); }
+    if (U.opening && (Q.gate = Math.min(1, Q.gate + dt / K.gate)) >= 1) { Q.ph = 'out'; U.outT = 0; hank(null, 'Off ye go!', { force: true }); }
+  } else if (Q.ph === 'out') {   // out they go, every one grown; a word if they're slow
+    U.outT += dt;
+    if (U.outT > K.outNag && !U.grow.size && !U.outSaid) { U.outSaid = true; hank(null, 'Out ye come!', { force: true }); }
+    if (G.dogs.every(d => U.grown.has(d)) && (U.endT += dt) > K.out) litterEnd(false);
+  }
+  litterCols();
+}
+// over (or skipped: ⏩): every dog grown, the rope's lesson learnt (won); then the practice if it's due, else day 1 as ever (startGame)
+function litterEnd(skip) {
+  const U = G.litter; if (!U) return false;
+  const Q = LITTER, R = Q.R, hk = HANK, learnt = U.won ? ['rope', 'tug'] : [];
+  G.litter = null; Q.kn = false; R.cue = false;
+  if (hk.rope === R) { if (R.tug) tugEnd(R, 0); else hankTugEnd(R, null); }
+  if (hk.ropeWant === R) hk.ropeWant = null;
+  hk.str = undefined; hk.ropeAgain = G.time + T.rope.tug.hank.again; hk.goal = null;
+  for (const d of G.dogs) litterGrown(d);
+  for (const k of learnt) G.hints[k] = true;
+  if (skip) litterHide(); else { Q.ph = 'done'; Q.gate = 1; litterCols(); }   // (the pen stays a while: litterTidy)
+  if (MENU.pause) setPause(false);
+  hank('over_here', null, { force: true, delay: 2 });   // HANK: as hankGameStart
+  if (tutDue()) { Q.carry = learnt; if (tutStart()) { litterHide(); return true; } Q.carry = null; }   // TUTORIAL (it starts in the dark)
+  banner(CAMPS[0].name, `Day ${G.clock.day} — the journey begins`); setTimeout(() => hint('start'), 2500);
+  return true;
+}
+// after: the pen goes once no dog's near and it's off screen (or by the afternoon); the rope too, unless it's held or on something
+function litterTidy(dt) {
+  const Q = LITTER, R = Q.R; if (!Q.on && R.off) return;
+  if ((Q.tidyT -= dt) > 0) return; Q.tidyT = 1;
+  const K = T.litter, near = (x, z) => G.dogs.some(d => Math.hypot(d.x - x, d.z - z) < K.keep), seen = (x, z, h) => G.mode === 'play' && onScreen(x, groundY(x, z) + h, z, 0.3);
+  if (Q.on && (G.clock.day > 1 || G.clock.hour > 13 || !near(Q.x, Q.z) && !seen(Q.x, Q.z, 1))) { litterShow(false); Q.ph = ''; Q.gate = 0; }
+  if (!R.off && !R.tug && !ropeNpc(R) && !G.dogs.some(d => d.holding === R) && !near(R.cx, R.cz) && !seen(R.cx, R.cz, 0.3)) litterRope(false);
+}
+onReset(() => { const U = G.litter; G.litter = null; if (U) { HANK.str = undefined; for (const d of G.dogs) litterGrown(d); } litterHide(); }, 7);   // (a new journey from anywhere else: no litter)
+onReset(() => { const Q = LITTER; if (Q.carry) { for (const k of Q.carry) G.hints[k] = true; Q.carry = null; } }, 375);   // (TUTORIAL: after it, the rope's still learnt)
+// what it looks and sounds like (relayed online: fxDef)
+function litterFx(kind, x, z, a) {
+  const y = groundY(x, z), pan = panOf(x, z);
+  if (kind === 'laugh') { floatText('HA HA!', x, y + 3, z, '#ffd36b', 1.5); Sound.chime([0, 4, 7], 523, 0.12); }
+  else if (kind === 'gate') { SFX.creak(pan, 0.26, 1.15); SFX.clack(pan, 0.2); }
+  else if (kind === 'grow') { starBurst(x, y + 0.6, z, 12, undefined, { speed: 2.5, up: 4 }); spawnRing(x, y, z, 2.2, a || '#ffd36b', 0.5); Sound.chime([0, 7, 12], 660, 0.12, 0.07); }   // (a: its colour)
+}
+// ---------------- drawing (every screen): a pup's size; Hank on his knees, a pat; the gate; ⏩ ----------------
+onSync(() => { for (const d of G.dogs) { const s = d.size || 1, r = d.models && d.models.root; if (r && r.scale.x !== s) r.scale.setScalar(s); } }, 11);
+onSync(dt => {   // (after syncHank: as RESCUE's cpr, a hand on the pup)
+  const Q = LITTER, M = HANK.model, k = Q.knK = clamp(Q.knK + (Q.kn && !HANK.rope ? dt : -dt) * 4, 0, 1); if (k <= 0) return;
+  M.root.position.y -= 0.42 * k;
+  for (const g of M.legs) g.rotation.x = lerp(g.rotation.x, 1.0, k);
+  M.torso.rotation.x = lerp(M.torso.rotation.x, 0.55, k); M.head.rotation.x = lerp(M.head.rotation.x, 0.35, k);
+  M.armL.rotation.x = lerp(M.armL.rotation.x, -0.95 + Math.sin(G.time * 6) * 0.22, k);
+}, 101);
+onSync(() => {
+  const Q = LITTER;
+  if (Q.leaf) Q.leaf.rotation.y = -(Q.gc + Q.gs * Q.gate * 1.9);
+  litterCols();
+  const on = Q.on && LIT_PH.has(Q.ph); if (on !== Q.body) { Q.body = on; document.body.classList.toggle('litter', on); }
+  const key = (G.litter ? INPUT_DEV : '-') + (NET.role === 'guest' ? 'g' : '');
+  if (key !== Q.skip) { Q.skip = key; const pb = $('pauseLit'); pb.hidden = !G.litter; pb.textContent = `⏩${INPUT_DEV === 'pad' ? ' Ⓨ' : ''}`; $('litSkip').hidden = NET.role === 'guest'; }
+  if (G.litter && MENU.pause && tutPadY()) litterEnd(true);   // (after the practice's: one press, one skip)
+}, 252);
+$('litSkip').addEventListener('click', e => { e.stopPropagation(); litterEnd(true); });
+$('pauseLit').addEventListener('click', () => litterEnd(true));
+$('touch').addEventListener('pointerdown', e => {   // (touch: the controls lie over it)
+  if (!G.litter) return; const b = $('litSkip').getBoundingClientRect(), x = e.clientX, y = e.clientY;
+  if (x > b.left - 10 && x < b.right + 10 && y > b.top - 10 && y < b.bottom + 10) { e.stopPropagation(); e.preventDefault(); litterEnd(true); }
+}, true);
+LITTER.want = !SIM && !DEBUG && !/[?&](sea|go|join)\b/.test(location.search);
+expose(() => ({ LITTER, litterStart, litterEnd, litterDue, updateLitter, litterSpot }));   // THE LITTER
+
+// =====================================================================
 // GAME FLOW
 // =====================================================================
 function resize() {
@@ -31191,6 +31469,7 @@ function startGame(dev) {
   G.visited.add(CAMPS[0].name);
   mapReset();   // MAP: all parchment
   hankGameStart();   // HANK: "Over here now!" (and his clips start loading)
+  if (litterDue() && litterStart()) return;   // THE LITTER: pups first (then the practice, or the journey, as below)
   if (tutDue() && tutStart()) return;   // TUTORIAL: a practice evening first (then the journey, as below)
   if (journeyResume()) return;   // JOURNEY SAVE: carry on where we were
   banner(CAMPS[0].name, `Day ${G.clock.day} — the journey begins`); setTimeout(() => hint('start'), 2500);
@@ -31344,6 +31623,7 @@ const NET_TYPES = {
       slide: { c: 's', get: d => d.slide ? d.slide.kind : '', set: (d, v) => { d.slide = v ? (d.slide && d.slide.kind === v ? d.slide : { kind: v, t: 0, spin: 1 }) : null; } },   // ...sliding, rolling
       antic: { c: 's', get: d => d.antic || '', set: (d, v) => { v = v || null; if (v !== d.antic) { d.antic = v; d.anticT = 0; } } },   // IDLE: a poop, a pee, its tail, a nap (timed here: netAnimDog)
       mud: .02, wet: .05, tubT: .05,   // MUDDY DOGS: caked, wet, in a water trough (s left; < 0: an empty one)
+      size: { c: .01, get: d => d.size || 1, set: (d, v) => { v = v > 0 && v < 1 ? v : undefined; if (v !== d.size) { d.size = v; if (d.role) dogStats(d); } } },   // THE LITTER: a pup (growing)
       ...NET_AIR,
     },
     make: (id, f) => netGuestDog(id, f), kill: d => netGuestKillDog(d), animate: (d, dt) => netAnimDog(d, dt),
@@ -31549,6 +31829,9 @@ const NET_TYPES = {
       airOn: { c: 'b', get: hk => !!hk.air, set: (hk, v) => { hk.air = v ? hk.air || { h: 0, vy: 0, t: 0, spin: 0 } : null; } }, ah: { c: .02, get: hk => hk.air ? hk.y - hankY(hk.x, hk.z) : 0 }, aspin: { c: 'a', get: hk => hk.air ? hk.air.spin : 0 } },   // ...knocked flying
     animate: hk => { hk.y = hankY(hk.x, hk.z) + (hk.air ? hk.ah || 0 : 0); if (hk.air) hk.air.spin = hk.aspin || 0; },
   },
+  litter: { tag: '3', one: () => LITTER,   // THE LITTER: the puppy pen up, the phase, its gate, Hank on his knees, the rope out (and its cue)
+    fields: { on: { c: 'b', set: (P, v) => litterShow(v) }, ph: 's', gate: { c: .02, ease: 1 }, kn: 'b',
+      rop: { c: 'b', get: P => !P.R.off, set: (P, v) => litterRope(v) }, cue: { c: 'b', get: P => !!P.R.cue, set: (P, v) => { P.R.cue = v; } } } },
   // SAILING: the boat on the sea and what's about her. Guests draw it all from these (seaG's pose, the chase camera, the dial, the chart);
   // between snapshots they keep her clock, the waves' phases, her wake, the gusts and a great wave going themselves (netSeaAnim)
   sea: {
@@ -33108,6 +33391,7 @@ wildFx = fxDef('wildFx', wildFx);   // WILD RAMS: found, roped, broken, bolting,
 dirtFx = fxDef('dirtFx', dirtFx);   // MUDDY DOGS: splut, sploosh, clonk, a shake, clean
 seaFx = fxDef('seaFx', seaFx); ringFx = fxDef('ringFx', ringFx);   // SAILING: everything you see and hear of the voyage (its own synth: SEAS), the life rings
 fishFx = fxDef('fishFx', fishFx);   // FISHING: a cast, a bite, the fight, a catch, the bowl
+litterFx = fxDef('litterFx', litterFx);   // THE LITTER: Hank's laugh, the gate, a pup grown
 for (const k of Object.keys(Sound)) {
   const d = Object.getOwnPropertyDescriptor(Sound, k);
   if (!d || typeof d.value !== 'function' || k === 'init' || k === 'raw') continue;
@@ -33205,6 +33489,7 @@ function step(dt) {
     shareStores();    // SHARED STORES: every pen's troughs, water, lick one pool
     updateApples();   // APPLES: grow back, rot
     updateTut(dt);    // TUTORIAL: the lesson in hand
+    updateLitter(dt); // THE LITTER: the pups, Hank's tug, the gate (before the ropes)
     checkLose();
   } else {
     updateSheep(dt, 0);   // title / end: the flock still mills about
@@ -33354,6 +33639,7 @@ const DEV_CHEATS = [
   { code: 'KeyF', key: 'F', icon: '🏪', tip: 'Into the Trading Post, ≥120 wool', fn: () => { const d = G.dogs[0]; if (d) { if (SEA.on) devJump(POST.s, { url: false }); const p = postPen; d.x = p.exitX + 2; d.z = p.exitZ + 2; for (const s of G.sheep) { s.x = p.x + rnd(-5, 5); s.z = p.z + rnd(-5, 5); } G.wool = Math.max(G.wool || 0, 120); vagDevTo(VAG.pitches.length - 1); updateCamera(0, true); devUrl(POST.s, null); } } },   // VENDOR (VAGABOND: at his Trading Post pitch)
   { code: null, key: '', icon: '🎒', tip: 'To the vagabond, ≥60 wool', fn: () => vagGo() },   // VAGABOND
   { code: null, key: '', icon: '🌿', tip: 'The wild here: a mouse boom, then a crash, then as it was', land: true, fn: () => devEco() },   // ECOSYSTEM
+  { code: null, key: '', icon: '🐕', tip: 'The litter (again: skip it)', land: true, fn: () => G.litter ? litterEnd(true) : litterStart() },   // THE LITTER
   // the old jumps (the strip does the same)
   { code: 'KeyU', hide: true, fn: () => devJump(DEV_STOPS.find(t => t.icon === '🦅').s, { hour: [8, 13] }) },   // FALCON CANYON: its mouth
   { code: 'KeyL', hide: true, fn: () => devJump(DEV_STOPS.find(t => t.icon === '🐍').s, { hour: [8, 14] }) },   // RATTLESNAKES

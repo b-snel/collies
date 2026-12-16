@@ -30,3 +30,4 @@
   from its root stepped in world space (Verlet): lags its root, damped against it (`damp`) and the air (`air`), springs back to how it
   grows (`k` per kind), hangs by its weight as the dog tips (upside down: it falls), off the ground, out of the coat (`hull`), at most
   `max` from rest. Locks grouped by side and along the body; a cord's lower piece hangs off its upper. buildDog makes them; syncDog, the barn step them.
+- **Pups** (`d.size`, THE LITTER): the whole dog scaled (sync 11, `M.root.scale`); `syncDog` never sets it.
