@@ -28,7 +28,7 @@
     and reached no loose sheep or foe: `vagBarkAt`; herding by him isn't one), a grab (`vagGrip`, `holdKind 'vag'`: dragged, flailing, screaming; let go: dusts off) are grievances (`VAG.griev`,
     `vagGrief`): `mood.free` warn, then prices × `vagRate` (up, capped; in `wareDeal`, so tags, buying, fx agree; ↑ / ↓ on the tags).
     Fetch (a dog's bone or stick let go by him or thrown at him: caught, thrown on; `vagFetch`; his sticks: `b.stick`, not saved),
-    a tug (`vagRope`, as Hank's), an apple held out or dropped by him: good deeds (`vagGood`, `gap` s apart): a grievance off, else
+    a tug (`vagRope`, as Hank's; `ropeTakes`), an apple held out or dropped by him: good deeds (`vagGood`, `gap` s apart): a grievance off, else
     `VAG.good` (a discount, capped). Each act also `VAG.annoy` (decays /h): at `leave` a spiteful line, off out of sight (`vagLeave`),
     gone `awayH` h, back at a pitch ahead of the flock (`vagBack`). Online: `NET_TYPES.vag`, `vagSay`, `vagFx`.
   - **At sea**: his Laser (`docs/sailing.md`): out in Cold Harbour's bay, first met at the first island.

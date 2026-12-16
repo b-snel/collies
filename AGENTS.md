@@ -23,6 +23,7 @@ pack, to the bowl Hank keeps by the flock's pen. Fish there a few days running: 
 the falcon take cats; the falcon takes ducks too.
 The sheepdog trials at Sweetgrass Meadow: eight events (the course, brace, ducks, llama lead, agility, tug of war, long throw, shearing race), again as often as you like (the best counts; each its card on its mat, a tip a step), against three rivals; 🥇 a champion ram and a keg (a dog wearing it warms the sheep up the pass), 🥈 the keg, 🥉 wool. Rare wild llama herds (two a journey, tucked away off the trail, land only) breed; drag a rope up to one, win the tug, lead it to the flock: it guards it, spits at predators, Hank shears it. Gear dug up for them (saddle blanket: warm up the pass; a pack: greens and salt to the troughs), dressed in the barn. Through a bog a dog comes out muddy: swim, or jump in a water trough. Left alone, a dog poops (carry it, throw it: Hank's disgusted), pees, chases its tail or naps.
 Every sheep's family is kept: close kin breed weak lambs, fewer of them; follow the lines in the barn's 🌳 (and a lamb's, on the dawn card) and bring in new blood: the trials' champion, the vagabond's ram, a wild ram (rope, tug), a castaway ram on an island.
+On the first leg a wild ram stands in the road, his rope coiled in front: bring it to him (`ROAD`).
 A vagabond trader walks the trail (every land leg; then the first half of the sea in his Laser) selling troughs, medicine, a shovel, a ram and hurdles (a ram fold by a camp's pen: rams apart) for wool, and buying sheep (the better the sheep, the more);
 Hank treats the sick and buries the dead. More than 4 nights at one place: the pox, and it spreads; a vaccine from the vagabond, Hank jabs them. Up the icy pass (a base camp at its foot, its fire lit; an ice gate past it: torch a lane through): cold, blizzards (hang about: one),
 fires, torches that melt the snow (grass under it: the flock keeps to a melted path) and the ice, crevasses; an ice cave in the rim below the top (a hearth: the flock shelters in it); the yeti on top, a campfire by him. Beat him: the ice goes from a gap
@@ -30,6 +31,7 @@ in the east rim, a road leads down to Cold Harbour. No cut: it's all one land.
 The sea (issue #74): herd the flock down the road and up the gangway, cast off; the flock on a boat's deck, sailed island to island (stop at any, or sail on by) to the Promised Land
 (a wind that goes round, fronts, sheets, tiller, reefs, anchor), orcas to a kraken on the way. Alongside an island: ashore for flowers, salt, water, buried chests.
 A sheep overboard: throw it a life ring, haul it in. The Promised Land: that wins.
+Every new journey opens in a litter: the dogs pups in a pen by the Desert Corral, Hank choosing one; bring him the rope, win the tug: he opens the gate, they grow up.
 First time: a practice at the corral (seven lessons from an afternoon to the next morning, the sun waits; 🎓 on the title: again).
 
 ### Run
@@ -47,6 +49,8 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
 - Journey save: a reload carries on (localStorage `collies.journey`; title ▶, ✖ forgets). Not under `?sim`, `?sea`, `?go`, `?join`. See `docs/ui.md`.
 - Tutorial: the first journey on a device starts with the practice (localStorage `collies.tut`: done). Title 🎓 (T / Ⓨ): the practice, now (`tutGo`); `GAME.tutWant(true)`,
   `GAME.tutStart()`, `GAME.tutLesson(i)`. Off by itself under `?sim`, `?debug`, `?sea`, `?go`, `?join`. See `docs/tutorial.md`.
+- The litter: a new journey (no save to carry on) opens in the puppy pen, before the practice. ⏩ skips. Off under `?sim`, `?debug`, `?sea`, `?go`, `?join`;
+  `GAME.litterStart()`, dev menu 🐕 (again: skip). See `docs/litter.md`.
 - Build: bottom right of the title (`BUILD`, stamped by `build.js` on deploy,
   else "Dev build"). `build.js` also writes `version.json`; a different live
   build → 🔄 on the title reloads (`checkBuild`).
@@ -92,7 +96,7 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
 - BONK SPOTS
 - MUDDY DOGS
 - RATTLESNAKES
-- ROPES (+ TUG OF WAR)
+- ROPES (+ TUG OF WAR, MARKS)
 - BONES
 - NAVIGATION
 - COYOTES (+ BURROWS)
@@ -127,6 +131,7 @@ First time: a practice at the corral (seven lessons from an afternoon to the nex
 - FISHING (the rod, the line, the fight, the bowl, FSND, drawing, the overlay)
 - SAILING (waves, WIND, the boat, LIFE RINGS, STATIONS, mooring, route, ISLANDS, Hank at sea, HAZARDS, KRAKEN, chase camera, sky, water, drawing, HUD + chart, flow)
 - TUTORIAL
+- THE LITTER
 - game flow
 - `ambMix`
 - main loop
@@ -220,6 +225,9 @@ A new feature registers itself in its own section: its reset `onReset`, its draw
 - `p.off` / `r.off` / `sp.off` (an island's things while she's not there)
 - `sp.chest`
 - `e.npc` (HANK, VAG: a man on a rope; `ropeNpc(R)`, `hankTug(R, dt, beat, hk)`, `hankTugEnd(R, won, ax, az, hk)`; LLAMAS `R.llama`, WILD RAMS `R.wild`)
+- `ropeTakes(e, R, d)` (rope R in dog d's jaws, e Hank, VAG, a wild llama or ram: 0 nothing, 1 would, 2 takes it; the game's checks and the marks both ask it),
+  `ropeFree(e)` (its half that's the same for any rope; guests: `e.rok`)
+- `R.cue` (a rope's ✊ me mark while nobody has it: its owner sets and clears it)
 - `VAG.mode` ('land' | 'sea' | 'away'; 'sea': `VAG.seaStep(dt, dtH)` runs him)
 - `vagAt(x, z, yaw)`
 - `vagHide()`
@@ -243,6 +251,7 @@ A new feature registers itself in its own section: its reset `onReset`, its draw
 - `kegHeat(x, z)` (in `heatAt`), `d.keg`
 - `G.tut` (TUTORIAL: the practice is on: `stepClock` waits, `hint` is quiet, `journeyCan` is false, `saveFlock` too, `G.ff` off), `tutDawnNote()` (in `dawnHTML`)
 - `lambBorn(s)` (one lamb by its mother: `lambsAtDawn`, TUTORIAL)
+- `G.litter` (THE LITTER: on: `stepClock` waits, `hint` and `sheepSay` quiet, `journeyCan` false, `hankWatch` off), `d.size` (a pup: < 1; `dogStats`, drawn), `R.off` (a rope put away: skipped) / `R.litter`, `litterHankGoal()` (in `hankGoal`), `litterLaugh()` (in `hankTugEnd`), `litterView()` (CAMERA)
 - `ecoLeg(x, z)` / `ecoHere()` (ECOSYSTEM: the leg, 0…4; −1 at sea), `ecoN` / `ecoD` / `ecoK` / `ecoHunger(kind, li)` (how many; prey / K; × the mean, 1 when off; 0…1),
   `ecoEat(pred, prey, li, n, wild)` (a kill or catch seen; wild false: one of ours), `ecoAdd(kind, dn, li)`, `ecoMeal(s, why)` (in `preyKill`: a predator's kill feeds its leg), `ecoReach(kind)` (hungry: from further)
 - `MICE` / `CATS` / `MOUSE_HOLES` (MICE & CATS: what CAT LOOKS draws, fields in docs/cats.md; `c.h` / `m.h` the height off the ground), `catAnim` (look, tail, puff, crouch)
@@ -358,6 +367,7 @@ A change to a system updates its file (a new system: a new file + its line here)
 - `docs/fishing.md`: the rod, casting, bites, the fight (beat, runs, leaps, team heave), the pack, the bowl, online, save.
 - `docs/eco.md`: the ecosystem: each leg's mice, ducks, fish, strays, coyotes, cougars, falcons (a population model); what the game reads from it and feeds it.
 - `docs/tutorial.md`: the practice before day 1: lessons, steps, what's off meanwhile, the card and markers, how it ends, when it's offered.
+- `docs/litter.md`: the opening: pups in a pen, Hank choosing one, the rope to him, his rigged tug, the gate, growing up, what's off meanwhile, online.
 
 ### Icons
 

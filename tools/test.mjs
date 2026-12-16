@@ -31,17 +31,18 @@ const SECTIONS = {
   DOGS: CORE + ' role-test idle-test maul-test team-test swim-test input-test',
   'DOG MOVES & PHYSICS': 'moves-sim rush-test bone-test rope-test bonk-test bramble-test team-test maul-test vendor-test',
   FORAGE: 'forage-sim crowd-sim role-test vendor-test fold-test', WATER: 'water-test swim-test fold-test', 'DIG SPOTS': 'dig-test shear-test bone-test',
-  BRAMBLES: 'bramble-test', 'BONK SPOTS': 'bonk-test mud-test', 'MUDDY DOGS': 'mud-test', RATTLESNAKES: 'vet-test', ROPES: 'rope-test llama-test kin-test', BONES: 'bone-test idle-test vendor-test',
+  BRAMBLES: 'bramble-test', 'BONK SPOTS': 'bonk-test mud-test', 'MUDDY DOGS': 'mud-test', RATTLESNAKES: 'vet-test', ROPES: 'rope-test llama-test kin-test rope-mark-test', BONES: 'bone-test idle-test vendor-test',
   NAVIGATION: CORE + ' path-test den-test burrow-test',
   COYOTES: 'night-sim den-test den-defend-test burrow-test pen-trap-test team-test maul-test path-test moves-sim',
   COUGARS: 'cougar-sim maul-test team-test', FALCON: 'falcon-test canyon-test team-test', 'MOUNTAIN PASS': 'pass-test',
   'REMAINS & TOMBSTONES': 'vet-test water-test', 'CLOCK, EVENTS, DAY/NIGHT LIGHTING': CORE + ' lamb-sim breed-sim age-sim',
   CAMERA: 'map-test amb-test', 'SYNC VISUALS': 'role-test nads-test idle-test', 'RAM NADS': 'nads-test', 'CARRY SWING': 'moves-sim water-test',
   HAIR: 'role-test', HUD: 'dawn-test map-test hank-test input-test vendor-test toast-test', MAP: 'map-test',
-  HANK: 'hank-test vet-test shear-test swim-test path-test pass-test rope-test pox-test', VET: 'vet-test pox-test', 'SHEEP POX': 'pox-test', 'FLOCK LOOKS': 'hank-test role-test',
+  HANK: 'hank-test vet-test shear-test swim-test path-test pass-test rope-test pox-test rope-mark-test', VET: 'vet-test pox-test', 'SHEEP POX': 'pox-test', 'FLOCK LOOKS': 'hank-test role-test',
   'DOG WARDROBE': 'dig-test role-test', "HANK'S BARN": 'hank-test role-test llama-test kin-test', 'DAWN REPORT': 'dawn-test water-test lamb-sim kin-test',
   'FLOCK SAVE': 'hank-test age-sim shear-test save-test kin-test', LINEAGE: 'kin-test lamb-sim breed-sim age-sim dawn-test save-test sell-test', 'JOURNEY SAVE': 'save-test', TRIALS: 'trial-test trial-sim kin-test', DUCKS: 'duck-test trial-sim',
-  VAGABOND: 'vendor-test vet-test map-test pox-test kin-test sell-test fold-test', LLAMAS: 'llama-test rope-test', 'WILD RAMS': 'kin-test rope-test llama-test', 'RAM FOLDS': 'fold-test kin-test', SAILING: 'sail-test vendor-test swim-test amb-test', TUTORIAL: 'tutorial-test',
+  VAGABOND: 'vendor-test vet-test map-test pox-test kin-test sell-test fold-test rope-mark-test', LLAMAS: 'llama-test rope-test rope-mark-test', 'WILD RAMS': 'kin-test rope-test llama-test rope-mark-test road-ram-test', 'RAM FOLDS': 'fold-test kin-test', SAILING: 'sail-test vendor-test swim-test amb-test', TUTORIAL: 'tutorial-test litter-test',
+  'THE LITTER': 'litter-test tutorial-test',
   ECOSYSTEM: 'eco-sim',
   'MICE & CATS': 'cat-test',
   'CAT LOOKS': 'cat-test',
@@ -56,7 +57,7 @@ const SECS = { 'age-sim': 12, 'amb-test': 103, 'bone-test': 78, 'bonk-test': 26,
   'flock-sim': 81, 'forage-sim': 53, 'gateway-sim': 20, 'graze-sim': 17, 'hank-test': 83, 'idle-test': 139, 'input-test': 248, 'lamb-sim': 26,
   'map-test': 107, 'maul-test': 28, 'moves-sim': 65, 'mud-test': 30, 'morning-sim': 58, 'nads-test': 36, 'night-sim': 20, 'pass-test': 37, 'path-test': 36,
   'pen-trap-test': 32, 'pen-escape-test': 38, 'poop-test': 26, 'role-test': 38, 'rope-test': 247, 'rush-test': 19, 'sail-test': 313, 'shear-test': 60, 'straggler-sim': 27,
-  'swim-test': 27, 'team-test': 22, 'vendor-test': 48, 'vet-test': 40, 'pox-test': 30, 'llama-test': 110, 'water-test': 23, 'net-test': 120, 'sea-net-test': 120, 'hybrid-test': 90, 'line-test': 100, 'save-test': 40, 'trial-test': 150, 'trial-sim': 20, 'duck-test': 60, 'kin-test': 180, 'sell-test': 30, 'tutorial-test': 30, 'toast-test': 30, 'fold-test': 30, 'eco-sim': 40, 'touch-test': 80, 'world-test': 10 };
+  'swim-test': 27, 'team-test': 22, 'vendor-test': 48, 'vet-test': 40, 'pox-test': 30, 'llama-test': 110, 'water-test': 23, 'net-test': 120, 'sea-net-test': 120, 'hybrid-test': 90, 'line-test': 100, 'save-test': 40, 'trial-test': 150, 'trial-sim': 20, 'duck-test': 60, 'kin-test': 180, 'sell-test': 30, 'tutorial-test': 30, 'toast-test': 30, 'fold-test': 30, 'eco-sim': 40, 'touch-test': 80, 'world-test': 10, 'rope-mark-test': 40, 'road-ram-test': 100, 'litter-test': 60 };
 
 const argv = process.argv.slice(2), flag = k => argv.includes(k), opt = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const OPTS = new Set(['--base', '-j', '--shard', '--timeout', '--logs']), names = argv.filter((a, i) => !a.startsWith('-') && !OPTS.has(argv[i - 1]));
