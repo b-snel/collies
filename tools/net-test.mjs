@@ -420,6 +420,7 @@ try {
   const dawnLamb = await A.page.evaluate(() => { const s = GAME.G.sheep.find(s => !s.ram && !s.dead); GAME.openDawn([s], [{ name: 'Tumble', why: 'eaten', brave: 0.3, text: GAME.eulogy({ name: 'Tumble', why: 'eaten', brave: 0.3 }) }]); return { id: s.id, name: s.name }; });
   await until(B, () => !document.getElementById('dawn').classList.contains('hidden'), null, 5000).catch(() => {});
   await until(A, () => GAME.G.paused, null, 5000).catch(() => {});
+  await until(B, () => GAME.G.paused, null, 5000).catch(() => {});   // (the guest's pause comes a snapshot later)
   const dawnB = await B.page.evaluate(() => { const el = document.getElementById('dawn'); return { shown: !el.classList.contains('hidden'), text: el.textContent, inputs: el.querySelectorAll('input').length, paused: GAME.G.paused }; });
   await B.page.fill('#dawn .dawnRow input', 'Puddle');
   await until(A, id => (GAME.G.sheep.find(s => s.id === id) || {}).name === 'Puddle', dawnLamb.id, 5000).catch(() => {});
