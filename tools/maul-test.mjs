@@ -82,6 +82,10 @@ const run = scen => h.page.evaluate(async scen => {
   if (scen === 'knock') {   // perched; a sheep 7 m out toward the trail, the dog behind it, pounce toward the tree
     k.state = 'away'; GAME.perchGrove(k.grove); const L2 = k.lair, vx = Math.sin(L2.yaw), vz = Math.cos(L2.yaw);
     const s = living().find(o => !o.lamb && !o.ram); s.x = L2.px + vx * 7; s.z = L2.pz + vz * 7; s.vx = s.vz = 0; s.pen = null; s.air = null; s.y = GAME.groundY(s.x, s.z);
+    for (const o of living()) {   // (the rest of the flock off the spot, out on the trail side: the dog punts that one)
+      if (o === s) continue; const ox = o.x - s.x, oz = o.z - s.z, ol = Math.hypot(ox, oz) || 1;
+      if (ol < 8) { const f = ox * vx + oz * vz < 0 ? -1 : 1, nx = f * ox / ol, nz = f * oz / ol; o.x = s.x + (nx + vx) * 6; o.z = s.z + (nz + vz) * 6; o.vx = o.vz = 0; }
+    }
     d.x = s.x + vx * 1.5; d.z = s.z + vz * 1.5; d.vx = d.vz = 0; d.pounceCD = 0; d.stunT = 0; d.air = null;
     const b0 = k.bonks || 0, st0 = k.state;
     p.bot = toward(d, s.x, s.z, { pounce: true }); step(0.025); p.bot = {}; if (p.inp) p.inp.pounce = false;
