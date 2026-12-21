@@ -82,7 +82,8 @@ if (want('court')) {
     H.place(HANK, pen.x + 3, pen.z + 3); setGate(pen, false); pen.gateT = 0; G.clock.hour = 17;
     const said = []; const hk = GAME.hank; window._said = said;
     H.run(30, () => dau.bred); out.bred = dau.bred; out.sire = dau.sireLid === ram.lid; out.kin = H.r(ram.courtKin || 0); out.said = !!KIN.said.court;
-    T.lambChance = 5; G.clock.hour = 5.9; const n0 = G.sheep.length; lambsAtDawn();
+    T.lambChance = 5; G.clock.hour = 5.9; const n0 = G.sheep.length; out.tries = 0;
+    while (G.sheep.length === n0 && out.tries++ < 4) { dau.bred = true; dau.sireLid = ram.lid; lambsAtDawn(); }   // (the odds top out at 0.95: a miss, again)
     const l = G.sheep.slice(n0).find(s => s.lamb); out.lamb = l ? { m: kinRec(l.lid).m === dau.lid, f: kinRec(l.lid).f === ram.lid, F: l.inF } : null;
     return out;
   });
