@@ -30,7 +30,7 @@
   no alerts (`preyWild`: no toast, Hank, hint, rumble, "Saved!", red arrow; the night still fast-forwards).
 - **HERD** (the small-herd mover, `herdStep`; `T.herd[kind]`; the trials' sheep and ducks too): a dog's pressure as the sheep feel it
   (`T.pressR` × `press`, bent toward a moving dog's heading; lying by: settles them), momentum (`mom` s), contagion (calm ones join movers),
-  a bunch (`bunch`, `space`), stress and panic (weaving). A duck flaps up and off (`herdFly`: `fly.close`, a sprinter within `fly.sprint`,
+  a bunch (`bunch`, `space`), stress and panic (weaving). A dog's shove never puts one over a fence (`herdMove`: the fences last, `PREV`). A duck flaps up and off (`herdFly`: `fly.close`, a sprinter within `fly.sprint`,
   a pounce, a bark harder than `fly.bark`) and lands a few metres off. A bark scatters them (`herdBark`: herding, not a nag). A pounce:
   bonked (a sheep flies, a duck flaps up: `herdBonked`). ✊ (`herdGrip`, `herdHoldKind`: `duck` / `tsheep` in `T.grabKinds`) carries one;
   let go on the run: flung (`herdLaunch`; a duck flaps down slowly). `e.state` 'idle' 'graze' 'walk' 'move' 'fly' 'air' 'held' 'sleep'
