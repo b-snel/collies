@@ -7613,7 +7613,7 @@ function updateSheep(dt, dtH) {
     const pk = s.pen && !deck ? 0 : clamp((s.stress - T.panicAt) / (1 - T.panicAt), 0, 1) * (deck ? 1 - troughSet(s) : 1);   // (SAILING: not one set on its trough)
     if (pk > 0) s.panic = Math.max(s.panic, 0.3 + 0.6 * pk);
     // ---- decide desired motion
-    let dX = 0, dZ = 0, spd = 0, acc = 4, straight = false;
+    let dX = 0, dZ = 0, spd = 0, acc = 4, straight = false, tag = false;
     const run = (s.lamb ? T.lambRun : T.sheepRun) * (s.hunger >= 1 ? 0.7 : 1) * (s.trait === 'stubborn' ? 0.88 : 1) * (1 - T.oldSlow * oldK(s)) + pk * T.panicRun;
     const pp = penPull(s); s.ppPen = pp ? pp.pen : null;
     if (s.ram && (s.pen || !play)) { s.grudge = null; if (s.rs !== 'idle') { s.rs = 'idle'; s.rcd = 4; s.state = 'idle'; } }   // charged into a pen: penned
@@ -7678,7 +7678,8 @@ function updateSheep(dt, dtH) {
         if (pp) { mx += pp.dx * pp.w; mz += pp.dz * pp.w; }
         { const u = passUp(s.x, s.z); if (u.k) { const ml = Math.hypot(mx, mz) || 1, w = T.pass.up.move * u.k * clamp(1 + 1.5 * (mx * u.x + mz * u.z) / ml, 0, 1); mx += u.x * w; mz += u.z * w; } }   // MOUNTAIN PASS: walking on, up the hill
         dX = mx; dZ = mz;
-        spd = Math.max(s.alert > 0 ? T.sheepWalk * (1.15 + 0.85 * s.alert / 3.5) : 0, nMov ? Math.min(run, mov / nMov * 0.88) : 0, Math.min(run, bs));
+        const own = s.alert > 0 ? T.sheepWalk * (1.15 + 0.85 * s.alert / 3.5) : 0, fol = Math.max(nMov ? Math.min(run, mov / nMov * 0.88) : 0, Math.min(run, bs));
+        spd = Math.max(own, fol); tag = fol > own;   // (tagging along: their pace, no peppier: below)
         s.thinkT = rnd(0.2, 0.6);
       } else if (s.state === 'move') s.state = 'idle';
       s.thinkT -= dt;
@@ -7889,12 +7890,12 @@ function updateSheep(dt, dtH) {
           dX += nx * (1.4 - dd) * 0.9; dZ += nz * (1.4 - dd) * 0.9;
           if (into > 0) {
             dX += nx * into; dZ += nz * into;   // don't push into it: slide along
-            if (leafOpen) { const ll = Math.sqrt(l2); dX += abx / ll * into * 1.2; dZ += abz / ll * into * 1.2; }   // an open gate: slide off its free end, never into the hinge corner
+            if (leafOpen && t < 1) { const ll = Math.sqrt(l2); dX += abx / ll * into * 1.2; dZ += abz / ll * into * 1.2; }   // an open gate: slide off its free end, never into the hinge corner (past it: round it, not on out)
           }
         }
       }
     }
-    spd *= saltPep(s) * thirstPep(s) * sickPep(s) * coldPep(s);   // salty sheep are peppy, salt-starved ones drag (parched ones too: WATER; sick ones: VET; frozen or snowed on: MOUNTAIN PASS)
+    spd *= (tag ? Math.min(1, saltPep(s)) : saltPep(s)) * thirstPep(s) * sickPep(s) * coldPep(s);   // salty sheep are peppy, salt-starved ones drag (parched ones too: WATER; sick ones: VET; frozen or snowed on: MOUNTAIN PASS); one tagging along isn't peppier than the movers (0.88× each time round: else it never dies out)
     if (spd > 0 && !s.pen && (ICES.length || CREVS.length) && passK(sAt(s.x, s.z)) > 0.2) { const run = s.state === 'flee' || straight, v = passAvoid(s, run, dX, dZ); if (v) { if (run) { dX += v.x; dZ += v.z; } else { const vl = Math.hypot(v.x, v.z) || 1, into = -(dX * v.x + dZ * v.z) / vl, m = Math.max(1, Math.hypot(dX, dZ) / 1.5) + (into > 0 ? into * Math.min(1, vl) / vl : 0); dX += v.x * m; dZ += v.z * m; } } }   // MOUNTAIN PASS: round the ice and the cracks, clear of a fire (calm: along the edge, however keen it is to go on); the ICE GATE: off it, up a lane
     if (PASS.blizz.k > 0.05 && !s.pen && spd > 0) { const dn = downhill(s.x, s.z), bk = PASS.blizz.k * passK(sAt(s.x, s.z)) * T.blizz.push; dX += dn.x * bk * 0.3; dZ += dn.z * bk * 0.3; }   // (a blizzard pushes them down the mountain)
     if (meltOn && spd > 0 && !s.pen && MELT_GO.has(s.state)) { const v = meltPull(s.x, s.z); if (v) { const k = (s.state === 'flee' ? T.melt.path.run : T.melt.path.pull) * Math.max(1, Math.hypot(dX, dZ)); dX += v.x * k; dZ += v.z * k; } }   // (MELT: out of the snow, onto a melted path)

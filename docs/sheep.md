@@ -42,7 +42,7 @@
   (not the deck). Put in or eaten anywhere: the pool; each pen shows as much as it holds. Start: the most any pen had.
 - **Salt** (`s.salt`) runs down slowly (~8 days); out too long = death. Camp
   licks start stocked (`campStock`); sheep lick rocks in passing; lumps go to
-  the pen's lick.
+  the pen's lick. Salty ones step livelier (`saltPep`), not one only tagging along (`tag`: the movers' pace × 0.88, else it never dies out).
 - **Water** (`s.thirst` 0…1, `T.water`): rises daily; parched too long =
   death. Each pen: a water trough (`pen.water`, on the side facing the nearest water: `waterDir`, `kitRing`) and a bucket (`BUCKETS`). Hold
   grab to carry a bucket (one per dog, mouth full); let go: set down
@@ -55,6 +55,8 @@
   not out. Troughs and licks collide as whole boxes, before the fence (`p.solids`; their `box` segs skipped):
   nobody's rolled round a corner and out the back, and a box's push can't put anything (dogs too) over the
   fence. Not after air, a carry, a gate's sweep (`fenT = -1`) or a move further than a shove.
+- **An open gate leaf** (`p.gateSeg`): pressed into it, a sheep slides along it off its free end, not into the hinge
+  corner; past the end, round it (`T.gateRound`), not shoved on out.
 - **Ram bravery** (`s.brave` 0…1, `T.brave`): under `ramMin` a ram never
   fights, braver ones charge more and further, past `cougar` cougars too.
   Lambs take mostly the sire's (`sireBrave`). Scales everyone's stress gain.

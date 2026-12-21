@@ -62,10 +62,11 @@ await h.page.evaluate(() => {
     const cx = rs.kx, cz = rs.kz, s = sAt(cx, cz), pp = pathPoint(Math.min(goalS, s + 12));
     let fx = pp.x - cx, fz = pp.z - cz; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
     const rx = d.x - cx, rz = d.z - cz, along = rx * fx + rz * fz, lat = rx * -fz + rz * fx;
-    if (along > -Math.max(3, Math.min(rs.rms, rs.p90))) {   // in front of or beside the flock: circle round wide
+    const sp = Math.max(3, Math.min(rs.rms, rs.p90)), bk = Math.max(back, sp + 1);   // behind = past its spread (a target short of that, and it parks beside a spread flock)
+    if (along > -sp) {   // in front of or beside the flock: circle round wide
       const side = lat >= 0 ? 1 : -1, w = Math.max(10, Math.min(rs.p90, 8) + 7);
-      goTo(cx - fz * side * w - fx * 4, cz + fx * side * w - fz * 4, { slow: 2, extra: { sprint } });
-    } else goTo(cx - fx * back, cz - fz * back, { stop: 0.6, slow: 2.5, extra: { sprint } });
+      goTo(cx - fz * side * w - fx * (sp + 1), cz + fx * side * w - fz * (sp + 1), { slow: 2, extra: { sprint } });
+    } else goTo(cx - fx * bk, cz - fz * bk, { stop: 0.6, slow: 2.5, extra: { sprint } });
     return st;
   }
   // dumb gate bot: get behind the flock on the gate->flock line and walk at the gate
@@ -173,6 +174,7 @@ await h.page.evaluate(() => {
   // 3. a sheep pinned against a fence by the dog breaks out
   SCN.corner = () => {
     reset(15);
+    const ds = T.denShow; T.denShow = -1;   // (no den pack: a den's 5 m off the nook; broken out past it, its pack wakes, nips the dog, turns the sheep back)
     const sh = live(); const far = pathPoint(160); place(sh, far.x, far.z, 4);
     const s = sh.find(o => !o.ram && !o.lamb && !o.bell) || sh[0];
     // a real corner: the tightest walkable nook between a rock and the valley wall (or another rock); the dog comes in from its open side
@@ -198,6 +200,7 @@ await h.page.evaluate(() => {
       if (knocked < 0 && d.stunT > 0) knocked = t;
       minD = Math.min(minD, Math.hypot(s.x - d.x, s.z - d.z));
     }
+    T.denShow = ds;
     return { warnBleatAt: r2(warned), brokeOutAt: r2(broke), dogBowledAt: r2(knocked), escapedM: r2(Math.hypot(s.x - x0, s.z - z0)), passedDogWithin: r2(minD) };
   };
   // 5. rams: a dog pushing on one gets charged; a bark during the windup calls it off; rams go for coyotes first
