@@ -56,7 +56,7 @@ let v = await view(); check(v.lv === '' && v.eulogies === 1 && v.zoom === 1, 'a 
 // a resize refits it
 await open(12, 40); await sleep(60);
 const v1 = await view(); await page.setViewportSize({ width: 844, height: 390 });
-let v2; for (let k = 0; k < 20; k++) { await sleep(100); v2 = await view(); if (!v2.scroll && v2.allIn && v2.bottom <= 390) break; }   // (a busy machine: the refit can lag)
+let v2; for (let k = 0; k < 100; k++) { await sleep(100); v2 = await view(); if (!v2.scroll && v2.allIn && v2.bottom <= 390) break; }   // (a busy machine: the refit waits for a frame, ~2 s on CI)
 await page.setViewportSize({ width: 1280, height: 720 }); await sleep(120);
 check(!v2.scroll && v2.allIn && v2.bottom <= 390 && v2.lv !== v1.lv + 'x', 'a resize refits it', { v1: v1.lv, v2: [v2.lv, v2.zoom, v2.bottom] });
 
