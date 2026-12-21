@@ -23,6 +23,8 @@
   best green patch near a flockmate, not by a den or brambles, shouldering
   through (`grassDash`, `heft`). Hungry on good grass: less flock pull (`stay`),
   lets a calm drift go by (`tuck`), food beats flock (`want`).
+- **The bell ewe** (`s.bell`, `bellPull`): on the move, fed ones within `T.bellR` behind and beside her go her way; not one
+  over `T.bellAhead` m ahead (she's coming to it: back to the flock, it'd go off ahead of her, on and on).
 - **Scared sheep poop** (`T.poop`, `poopFx`, `POOP`, drawing only): past `at` stress or panic, now and then a few pellets out the back
   (`Sound.prrt`); they bounce, lie `life` s, shrink away. Each screen its own; `poopFx` is an fx (guests get it).
 - **Lost sheep panic.** No flockmate within `T.lonely.far` (fences don't
