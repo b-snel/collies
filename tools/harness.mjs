@@ -19,7 +19,7 @@ export async function open({ query = '?sim&debug', port = 0, width = 1280, heigh
     let a = s >>> 0;
     Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   }, seed);
-  await page.goto(`http://localhost:${port}/index.html${query}`);
+  await page.goto(`http://localhost:${port}/index.html${query}`, { timeout: 90000 });   // (a busy CI box: 30 s wasn't always enough)
   await page.waitForFunction(() => window.GAME, null, { timeout: 60000 });
   return { page, errors, async close() { await browser.close(); srv.close(); } };
 }

@@ -13,7 +13,7 @@ await page.addInitScript(() => {
   window.FAKE = { index: 0, connected: true, id: 'fake', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
   navigator.getGamepads = () => [window.FAKE];
 });
-await page.goto(`http://localhost:${port}/index.html?debug`);
+await page.goto(`http://localhost:${port}/index.html?debug`, { timeout: 90000 });
 await page.waitForFunction(() => window.GAME, null, { timeout: 60000 });
 await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));   // padPoll every 4 ms
 let fails = 0;

@@ -16,7 +16,7 @@ await page.addInitScript(() => {
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = cb => setTimeout(() => raf(cb), 120);   // slow frames
 });
-await page.goto(`http://localhost:${port}/index.html?debug`);
+await page.goto(`http://localhost:${port}/index.html?debug`, { timeout: 90000 });
 await page.waitForFunction(() => window.GAME, null, { timeout: 60000 });
 await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));
 const A = (down) => page.evaluate(v => { const b = FAKE.buttons[0]; b.pressed = v; b.value = v ? 1 : 0; }, down);
