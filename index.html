@@ -32880,6 +32880,7 @@ function netSnapTick() {
   const fxq0 = NET.fxq.splice(0);
   for (const s of live) {
     // a link still sending the last lot, or slowed (netSeatRtt): skip this one (it says what changed since the last sent, so the next says it all); its effects wait
+    netSeatLate(s);
     s.due = Math.min(1, (s.due || 0) + 1 / (s.every || 1));   // (every 2.5: 2 of 5)
     if (netBacked(s.conn) || s.due < 0.999) { if (fxq0.length) { const q = s.fx || (s.fx = []); q.push(...fxq0); if (q.length > NETT.fxCap) q.splice(0, q.length - NETT.fxCap); } NET.stats.skip = (NET.stats.skip || 0) + 1; continue; }
     s.due = 0; const fxq = s.fx ? s.fx.concat(fxq0) : fxq0; s.fx = null;
@@ -33001,7 +33002,7 @@ function netWelcome(conn, m) {
   if (!s) return refuse('full');
   if (s.conn && s.conn !== conn) { const old = s.conn; setTimeout(() => { try { old.close(); } catch (e) {} }, 200); }   // the same friend on a fresh link
   const back = s.subs.some(u => u.player) && !s.conn && G.mode !== 'title';
-  Object.assign(s, { cid, name, conn, lastMsg: now, sent: null, left: false, lostAt: 0, menu: false, zip: !!m.z && NET_ZIP, fx: null, via: '', rtt: 0, rttMin: undefined, every: 1 });
+  Object.assign(s, { cid, name, conn, lastMsg: now, sent: null, left: false, lostAt: 0, menu: false, zip: !!m.z && NET_ZIP, fx: null, via: '', rtt: 0, rttMin: undefined, every: 1, pings: [], late: 0 });
   netVia(conn).then(v => { if (s.conn === conn) { s.via = v; NET.uiKey = ''; } });
   for (const u of s.subs) { u.held = {}; u.inAt = 0; u.edges.length = 0; }
   s.subs[0].name = name; if (s.subs[0].player) s.subs[0].player.name = name;
@@ -33131,7 +33132,7 @@ function netFromGuest(s, m) {
       break;
     }
     case 'hb': netSendSeat(s, { t: 'pong', ts: m.ts }); break;
-    case 'po': netSeatRtt(s, performance.now() - (+m.ts || 0)); break;
+    case 'po': netSeatRtt(s, +m.ts || 0); break;
     case 'bye': s.left = true; netSeatLost(s); break;
   }
 }
@@ -33139,12 +33140,20 @@ function netFromGuest(s, m) {
 // 4th, 8th snapshot (each says everything since the last sent: nothing lost). Its best creeps up 2 ms a second (a new route).
 // Back up only a step a ping (an 8th more of them), and not while it's still setting new bests (the queue's still draining: its
 // best goes down with it); all at once, the queue piles up again before the ping (that waits in it) can say so
-function netSeatRtt(s, rtt) {
+function netSeatRtt(s, ts) {
+  const rtt = performance.now() - ts;
   if (!(rtt >= 0 && rtt < 60000)) return;
   const best = (s.rttMin ?? rtt) + 2, drain = best - rtt > NETT.slowMs / 6;
   s.rtt = rtt; s.rttMin = Math.min(rtt, best);
   const over = rtt - s.rttMin, e = s.every || 1;
-  s.every = over > NETT.slowMs ? Math.min(8, e * 2) : over < NETT.slowMs / 3 && !drain ? 1 / Math.min(1, 1 / e + 1 / 8) : e;
+  while (s.pings.length && s.pings[0] <= ts) s.pings.shift();
+  const late = s.late; s.late = 0;
+  s.every = over > NETT.slowMs ? (late ? e : Math.min(8, e * 2)) : over < NETT.slowMs / 3 && !drain ? 1 / Math.min(1, 1 / e + 1 / 8) : e;
+}
+// a ping not back yet says so sooner than one that is (it waits in that queue itself): slowMs over the best, 2×, 3×…: slowed each time
+function netSeatLate(s) {
+  if (s.rttMin === undefined || !s.pings.length) return;
+  if (performance.now() - s.pings[0] - s.rttMin > NETT.slowMs * (s.late + 1)) { s.late++; s.every = Math.min(8, (s.every || 1) * 2); }
 }
 // readInput() for a friend's dog: their held inputs (zeroed if nothing's come for a second) + their button presses, once each
 function netReadInput(p, r) {
@@ -33163,7 +33172,7 @@ const NET_CY0 = Math.atan2(CAM_F.x, CAM_F.z);
 function netHeartbeat() {
   const now = performance.now();
   if (NET.role === 'host') {
-    for (const s of [...NET.seats]) { if (!s.conn) continue; netSendSeat(s, { t: 'hb', hid: document.hidden ? 1 : 0, ts: Math.round(now) }); if (now - s.lastMsg > NETT.dropMs) netSeatLost(s); }
+    for (const s of [...NET.seats]) { if (!s.conn) continue; const ts = Math.round(now); netSendSeat(s, { t: 'hb', hid: document.hidden ? 1 : 0, ts }); s.pings.push(ts); if (now - s.lastMsg > NETT.dropMs) netSeatLost(s); }
     if (NET.flockDirty) { NET.flockDirty = false; saveFlock(); }   // friends' new names and outfits stick
   }
   else if (NET.role === 'guest' && NET.conn && NET.conn.open) netSend({ t: 'hb', ts: now });

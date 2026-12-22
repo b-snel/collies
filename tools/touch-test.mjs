@@ -46,6 +46,7 @@ const byGate = () => page.evaluate(() => {
   let nx = -(g.bz - g.az), nz = g.bx - g.ax; const l = Math.hypot(nx, nz); nx /= l; nz /= l;
   if (Math.hypot(x + nx - p.x, z + nz - p.z) < Math.hypot(x - nx - p.x, z - nz - p.z)) { nx = -nx; nz = -nz; }   // (outside)
   d.x = x + nx * 1.6; d.z = z + nz * 1.6; d.vx = d.vz = 0; d.yaw = Math.atan2(-nx, -nz); d.holding = null; d.holdKind = null; d.grabLock = false;
+  for (const s of G.sheep) if (Math.hypot(s.x - d.x, s.z - d.z) < 12) { s.x = p.x - Math.cos(p.gateA) * p.R * 0.5; s.z = p.z - Math.sin(p.gateA) * p.R * 0.5; s.vx = s.vz = 0; }   // (one come out by the gate is nearer its mouth: back to the pen's far side)
   return p.gateT;
 });
 await byGate(); await tap('grab'); await frames(4);
