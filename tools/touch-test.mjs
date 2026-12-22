@@ -62,10 +62,10 @@ check(g1.kind === 'gate' && l1 === 'lock' && g2.kind === 'gate' && l2 === 'lock'
 
 // nothing in reach: lit a moment, then off
 await page.evaluate(() => { const d = GAME.G.dogs[0], s = GAME.G.sheep[0]; d.x = s.x + 60; d.z = s.z + 60; d.grabLock = false; });
-await frames(2); const bite = await page.evaluate(() => [GAME.T.touch.bite, GAME.T.touch.bite = 3][0]);   // (slow frames here: a while to look)
+await frames(2); const bite = await page.evaluate(() => [GAME.T.touch.bite, GAME.T.touch.bite = 1e3][0]);   // (a moment as long as we look: a busy machine's frames take seconds)
 await tap('grab'); await frames(2);
-const n1 = await lit('grab'); await page.waitForTimeout(3300); await frames(2);
-const n2 = await lit('grab'), n3 = await page.evaluate(b => [GAME.TOUCH.latch.grab, GAME.T.touch.bite = b][0], bite);
+const n1 = await lit('grab'); await page.evaluate(b => { GAME.T.touch.bite = b; }, bite); await page.waitForTimeout(bite * 1000 + 100); await frames(2);   // (its moment up)
+const n2 = await lit('grab'), n3 = await page.evaluate(() => GAME.TOUCH.latch.grab);
 check(n1 === 'lock' && n2 === '' && !n3, '✊ tap, nothing in reach: off after a moment', { n1, n2, n3: !!n3 });
 
 // held long: let go on lifting (as a pad)

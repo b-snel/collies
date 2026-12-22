@@ -51,6 +51,7 @@ const r2 = await h.page.evaluate(() => {
   G.clock.hour = 10; H.place(d, n.x + 40, n.z + 40); HANK.x = n.x + 30; HANK.z = n.z + 30;
   const S = G.sheep.filter(s => !s.lamb); S.forEach((s, i) => H.place(s, n.x + 30 + i, n.z + 30));
   const s = S[0]; H.place(s, n.x + 3.6, n.z); s.hunger = 0.1;
+  const hit = T.snake.hit; T.snake.hit = 1;   // (it lands: a miss is the dice, T.snake.hit)
   const states = []; let bit = null, shy = 0;
   for (let k = 0; k < 400 && !bit; k++) {
     if (n.state === 'rattle' && Math.hypot(s.x - n.x, s.z - n.z) > T.snake.strikeR + 0.2) { s.x = n.x + 1.6; s.z = n.z; s.vx = s.vz = 0; }   // it keeps coming (a dog behind it)
@@ -58,7 +59,7 @@ const r2 = await h.page.evaluate(() => {
     if (n.state === 'rattle') shy = Math.max(shy, s.fear);
     if (s.venomRate > 0) bit = { venom: +s.venom.toFixed(3), rate: s.venomRate };
   }
-  H.run(1.5);
+  T.snake.hit = hit; H.run(1.5);
   return { states, bit, shy: +shy.toFixed(2), after: n.state, back: n.at > G.time, ail: s.ail, name: s.name, id: s.id };
 });
 ok(`a sheep close by: it rattles, then strikes (${r2.states.join(' → ')})`, r2.states.includes('rattle') && r2.states.includes('strike') && r2.bit, r2);

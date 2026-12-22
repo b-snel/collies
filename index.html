@@ -804,7 +804,7 @@ const T = {
   fleeBase: 2.0, fleeGain: 6.8, fleeStress: 0.8, panicRun: 1.6,   // flee speed = base + gain*fear + stress bonus (+panicRun when panicked), capped by run
   sheepTrot: 3.8, penWalk: 1.6, courtWalk: 2.2,
   gatePocketOut: 2.2,    // a sheep caught behind an open gate (between the leaf and the fence) walks out away from the hinge this hard
-  gateRound: 6,          // heading into an open gate's leaf within this many m (the nav grid doesn't know it): round its free end
+  gateRound: 6,          // heading into an open gate's leaf within this many m (straight at it: only a path, navLeaf, knows it): round its free end
   moveMin: 1.0,          // a calm sheep joins neighbours moving faster than this (m/s); scale it with sheepWalk or the flock coasts on
   pressSteer: 0.9,         // how far a moving dog's pressure bends toward its direction of travel (at 8 m/s)
   stressCalmSpd: 6,        // a dog closing on a sheep slower than this (m/s) doesn't stress it by speed alone
@@ -837,7 +837,7 @@ const T = {
   penTroughPull: 0.65,   // food in a pen's troughs draws even hungry sheep in (and keeps them in), mornings too
   troughDraw: { r: 32, w: 1.8, hunger: 0.4, water: 2.4, pushed: 0.2 },   // ...and one hungrier than hunger (or thirstier than water.want: water × thirst) from r m, any time of day: w × hunger vs grazing; a sheep the dog's working feels pushed× of it
   morningRush: { until: 13, dur: 25, spd: 5.2, spread: 12, gap: 0.22 },   // a gate opened in the morning (dawn till 13:00; open: gateT over gap, or unlatched and ajar: penOut): for dur s every penned sheep trots out at spd m/s and spills up to spread m past the gate; after, till 13:00 nobody goes back in but hungry or thirsty ones (troughDraw)
-  bellR: 25,
+  bellR: 25, bellAhead: 1.5,   // fed sheep within bellR m go the bell ewe's way, but not one over bellAhead m ahead of her (she's coming to it)
   cornerPress: 0.5, cornerSpd: 1.2, cornerWarn: 0.45, cornerT: 0.75, breakSpd: 11, breakT: 0.6, breakCd: 1.8, cornerStun: 0.55,
   startRams: 2, ramScale: 1.32, ramRadius: 0.66, ramPressR: 0.8, ramPressK: 0.7, ramIrk: 0.2, ramDogR: 10,
   ramDogFromDay: 2,      // on day 1 a ram only charges a dog that provokes it (punt, shake, holding on): new players learn the drive first
@@ -1270,10 +1270,11 @@ const T = {
   balk: { on: !SIM, chance: 0.5, r: 9, at: 2.4, hold: 0.15, block: 1.4, blockR: 5, max: 90, follow: 25, rush: 2.5 },
   // APPLE TREES (valley, Sweetgrass Meadow; one per `every` m of trail): a pounce into the trunk (hitR m) or a flying sheep shakes `drop`
   // of its n apples down; each grows back in regrowH h. A sheep hungrier than `hunger` within `see` m goes for one before grass
-  // (trotting, spd × brisk; tagging along with the flock it looks every `look` s): food: hunger off, eat s to munch. Grabbed (✊):
-  // carried; let go: dropped at the nose, or running, lobbed (toss: run × mul + add m/s, up m/s; bounce, roll m/s² to a stop).
+  // (trotting, spd × brisk; tagging along with the flock it looks every `look` s): food: hunger off, eat s to munch (jostled up to
+  // jostle m out of reach: munches on). Grabbed (✊): carried; let go: dropped at the nose, or running, lobbed (toss: run × mul + add m/s, up m/s;
+  // bounce, roll m/s² to a stop).
   // A dog slower than `take` m/s holding one: a hungry sheep comes and takes it from its mouth
-  apple: { every: 50, n: 6, drop: 3, regrowH: 10, hunger: 0.05, see: 24, food: 0.25, eatT: 1.6, hitR: 1.5, trunkR: 0.6, spread: [1.6, 3.6],
+  apple: { every: 50, n: 6, drop: 3, regrowH: 10, hunger: 0.05, see: 24, food: 0.25, eatT: 1.6, jostle: 0.4, hitR: 1.5, trunkR: 0.6, spread: [1.6, 3.6],
     spd: 1.6, look: 0.5, take: 1.2, toss: { mul: 1, add: 3, up: 4 }, bounce: 0.3, roll: 5, r: 0.2 },
   // Hank (the old shepherd) and his voice
   hankWalk: 2.6, hankJog: 5.4, hankR: 0.55, hankBehind: 10,   // m/s; m behind the dogs / the tail of the flock
@@ -1326,10 +1327,10 @@ const T = {
     // LIFE (DUCKS): a duckling (`fluff` its down) trails its mum, `follow` m apart in a line; grown at `grow` days (from `small` × the size), old from
     // `old` (paler, `slow` × the pace), gone at `die` days. A grown drake (`drake` of them) and a hen without a brood in a bunch mate, `mateP` an hour
     // × room left (1 − n / `cap`, clutches to come counted), by day; no drake (or hen): one comes over from a bunch within `seek` m (`visitP` an
-    // hour). She hatches `clutch` ducklings `incubH` h on. A new bunch: `brood` of them a hen with ducklings. Ticked every `tick` h, every bunch.
+    // hour; both out of sight: within `seekFar`, it flies in). She hatches `clutch` ducklings `incubH` h on. A new bunch: `brood` of them a hen with ducklings. Ticked every `tick` h, every bunch.
     // IMPRINT: an orphan (its mum gone) takes the first dog within `imprintR` m for its mum: trails it (`dogGap` m back; a walking dog outruns
     // them, creep) till grown or `loseR` m behind, then joins the nearest bunch within `settleR` m (or starts one there).
-    life: { grow: 2, small: 0.42, old: 7, slow: 0.85, die: [9, 13], follow: 0.42, drake: 0.45, mateP: 0.12, cap: 12, seek: 120, visitP: 0.2,
+    life: { grow: 2, small: 0.42, old: 7, slow: 0.85, die: [9, 13], follow: 0.42, drake: 0.45, mateP: 0.12, cap: 12, seek: 120, seekFar: 400, visitP: 0.2,
       incubH: 16, clutch: [2, 5], brood: 0.5, tick: 0.25, fluff: ['#f2d65e', '#e9c84a'], imprintR: 7, dogGap: 1.1, loseR: 80, settleR: 30 },
     // PREY (DUCKS): a coyote ('pack', not striking) runs at one within `coyR` m on land (`chase` s, then none for `cd` s), its catch eaten `eatT` s on;
     // a cougar hunts one in its range (`cougarSc` m worse than a sheep). Awake ones shy off one within `seeR` m (a cougar: half), fly up within `flyR`
@@ -1902,7 +1903,7 @@ const AMB = (() => {
     return b;
   }
   function attach(ctx, dest, off = false) {
-    ac = ctx; offline = off; Object.assign(S, { acc: 0, next: {}, roster: {}, bed: {}, frogs: [], busy: [], later: [], pw: null, set: 0 }); for (const k in n) delete n[k];
+    ac = ctx; offline = off; Object.assign(S, { acc: 0, gust: 0.3, gTo: 0.3, gT: 0, gK: 0.3, turb: 0, tTo: 0, next: {}, roster: {}, bed: {}, frogs: [], busy: [], later: [], pw: null, set: 0, drone: 0 }); for (const k in n) delete n[k];   // (all of it: tools/amb-test.mjs renders each place from scratch)
     BUF = { pink: noiseBuf('pink', 6), brown: noiseBuf('brown', 6), white: noiseBuf('white', 3) };
     WV = { bird: ac.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.1, 0.03])), coo: ac.createPeriodicWave(new Float32Array(5), new Float32Array([0, 1, 0.32, 0.09, 0.03])) };
     out = gain(0); muff = filt('lowpass', 20000, 0.5); const hp = filt('highpass', 45, 0.6); chain(out, muff, hp); hp.connect(dest);
@@ -7028,7 +7029,7 @@ function startUnstick(s, wx, wz) {
   let best = null, bs = -1e9; const wl = Math.hypot(wx, wz) || 1;
   for (let k = 0; k < 12; k++) for (const r of [3, 5, 8, 12]) {
     const a = k / 12 * TAU, ux = Math.cos(a), uz = Math.sin(a), x = s.x + ux * r, z = s.z + uz * r, sd = sdfAt(x, z);
-    if (sd < 2 || (s.pen ? !insidePen(s.pen, x, z, 1.5) : !!penAt(x, z))) continue;
+    if (sd < 2 || (s.pen ? !insidePen(s.pen, x, z, 1.5) : !!penAt(x, z)) || iceK(x, z) > 0 || crevAt(x, z, 1)) continue;   // (MOUNTAIN PASS: not out onto the ice, the gate's too, nor a crack)
     const sc = Math.min(sd, 5) * 0.5 + (ux * wx + uz * wz) / wl * 0.8 - r * 0.06 + (sheepLOS(s.x, s.z, x, z) ? 0.6 : 0);
     if (sc > bs) { bs = sc; best = { x, z }; }
   }
@@ -7613,7 +7614,7 @@ function updateSheep(dt, dtH) {
     const pk = s.pen && !deck ? 0 : clamp((s.stress - T.panicAt) / (1 - T.panicAt), 0, 1) * (deck ? 1 - troughSet(s) : 1);   // (SAILING: not one set on its trough)
     if (pk > 0) s.panic = Math.max(s.panic, 0.3 + 0.6 * pk);
     // ---- decide desired motion
-    let dX = 0, dZ = 0, spd = 0, acc = 4, straight = false;
+    let dX = 0, dZ = 0, spd = 0, acc = 4, straight = false, tag = false;
     const run = (s.lamb ? T.lambRun : T.sheepRun) * (s.hunger >= 1 ? 0.7 : 1) * (s.trait === 'stubborn' ? 0.88 : 1) * (1 - T.oldSlow * oldK(s)) + pk * T.panicRun;
     const pp = penPull(s); s.ppPen = pp ? pp.pen : null;
     if (s.ram && (s.pen || !play)) { s.grudge = null; if (s.rs !== 'idle') { s.rs = 'idle'; s.rcd = 4; s.state = 'idle'; } }   // charged into a pen: penned
@@ -7659,9 +7660,11 @@ function updateSheep(dt, dtH) {
       if (s.state === 'flee' || s.state === 'ram') { s.state = 'idle'; s.thinkT = rnd(0.2, 0.8); }
       s.alert = Math.max(0, s.alert - dt);
       if (s.ram && play) courtStep(s, dt);
-      // the bell ewe on the move draws the fed sheep round her along
+      // the bell ewe on the move draws the fed sheep round her along: those behind and beside her, not those she's coming up
+      // to (back to the flock: it'd go off ahead of her, on and on)
       const bellSp = bell ? Math.hypot(bell.vx, bell.vz) : 0;
-      const bellPull = bell && bellSp > 1.6 && (bell.state === 'move' || bell.state === 'flee' || bell.state === 'pen' || bell.state === 'stray') && s.hunger < 0.5 && s.state !== 'sleep' && s.state !== 'court';
+      const bellPull = bell && bellSp > 1.6 && (bell.state === 'move' || bell.state === 'flee' || bell.state === 'pen' || bell.state === 'stray') && s.hunger < 0.5 && s.state !== 'sleep' && s.state !== 'court'
+        && (s.x - bell.x) * bell.vx + (s.z - bell.z) * bell.vz < T.bellAhead * bellSp;
       const tucking = s.state === 'graze' && s.eating && s.hunger > T.grassDash.tuck && G.time - MIND.workedT > T.grazeWorkedT;   // hungry, head down in good grass, no dog about: it lets a calm drift go by
       if (s.alert <= 0 && s.state !== 'warm' && !s.pen && (s.cold > T.pass.want || caveWant(s)) && play && (s.warmT = (s.warmT || 0) - dt) <= 0) { s.warmT = 1; warmGo(s); }   // MOUNTAIN PASS: frozen: off to the fire, never mind the others (THE ICE CAVE: for shelter too)
       let contagion = (nMov >= 2 || bellPull) && s.state !== 'sleep' && s.state !== 'court' && s.state !== 'warm' && s.state !== 'apple' && !tucking && !morningOut(s.pen);   // (MORNING RUSH: penned, gate open: out, not milling with the others)
@@ -7676,7 +7679,8 @@ function updateSheep(dt, dtH) {
         if (pp) { mx += pp.dx * pp.w; mz += pp.dz * pp.w; }
         { const u = passUp(s.x, s.z); if (u.k) { const ml = Math.hypot(mx, mz) || 1, w = T.pass.up.move * u.k * clamp(1 + 1.5 * (mx * u.x + mz * u.z) / ml, 0, 1); mx += u.x * w; mz += u.z * w; } }   // MOUNTAIN PASS: walking on, up the hill
         dX = mx; dZ = mz;
-        spd = Math.max(s.alert > 0 ? T.sheepWalk * (1.15 + 0.85 * s.alert / 3.5) : 0, nMov ? Math.min(run, mov / nMov * 0.88) : 0, Math.min(run, bs));
+        const own = s.alert > 0 ? T.sheepWalk * (1.15 + 0.85 * s.alert / 3.5) : 0, fol = Math.max(nMov ? Math.min(run, mov / nMov * 0.88) : 0, Math.min(run, bs));
+        spd = Math.max(own, fol); tag = fol > own;   // (tagging along: their pace, no peppier: below)
         s.thinkT = rnd(0.2, 0.6);
       } else if (s.state === 'move') s.state = 'idle';
       s.thinkT -= dt;
@@ -7792,7 +7796,7 @@ function updateSheep(dt, dtH) {
         case 'apple': {   // APPLES: over to it, head down, munch
           const a = s.apple;
           if (!a || a.st !== 1 || a.by !== s || !appleUp(a)) { if (a && a.by === s) a.by = null; s.apple = null; s.state = 'idle'; s.thinkT = Math.min(s.thinkT, 0.3); break; }
-          const n = sheepNav(s, a.x, a.z), d = n.d, reach = 0.45 + 0.4 * s.grow;
+          const n = sheepNav(s, a.x, a.z), d = n.d, reach = 0.45 + 0.4 * s.grow + (s.appleT > 0 ? T.apple.jostle : 0);   // (munching: a nudge doesn't put it off)
           if (d > reach && appleSwap(s, a, d, reach)) break;   // (standing on another's apple, it on mine: swap)
           if (d > reach) { dX = n.x; dZ = n.z; spd = T.sheepWalk * T.calmBrisk * T.apple.spd * (d < 2 ? 0.6 : 1); acc = 5; s.appleT = 0; }
           else {
@@ -7887,12 +7891,12 @@ function updateSheep(dt, dtH) {
           dX += nx * (1.4 - dd) * 0.9; dZ += nz * (1.4 - dd) * 0.9;
           if (into > 0) {
             dX += nx * into; dZ += nz * into;   // don't push into it: slide along
-            if (leafOpen) { const ll = Math.sqrt(l2); dX += abx / ll * into * 1.2; dZ += abz / ll * into * 1.2; }   // an open gate: slide off its free end, never into the hinge corner
+            if (leafOpen && t < 1) { const ll = Math.sqrt(l2); dX += abx / ll * into * 1.2; dZ += abz / ll * into * 1.2; }   // an open gate: slide off its free end, never into the hinge corner (past it: round it, not on out)
           }
         }
       }
     }
-    spd *= saltPep(s) * thirstPep(s) * sickPep(s) * coldPep(s);   // salty sheep are peppy, salt-starved ones drag (parched ones too: WATER; sick ones: VET; frozen or snowed on: MOUNTAIN PASS)
+    spd *= (tag ? Math.min(1, saltPep(s)) : saltPep(s)) * thirstPep(s) * sickPep(s) * coldPep(s);   // salty sheep are peppy, salt-starved ones drag (parched ones too: WATER; sick ones: VET; frozen or snowed on: MOUNTAIN PASS); one tagging along isn't peppier than the movers (0.88× each time round: else it never dies out)
     if (spd > 0 && !s.pen && (ICES.length || CREVS.length) && passK(sAt(s.x, s.z)) > 0.2) { const run = s.state === 'flee' || straight, v = passAvoid(s, run, dX, dZ); if (v) { if (run) { dX += v.x; dZ += v.z; } else { const vl = Math.hypot(v.x, v.z) || 1, into = -(dX * v.x + dZ * v.z) / vl, m = Math.max(1, Math.hypot(dX, dZ) / 1.5) + (into > 0 ? into * Math.min(1, vl) / vl : 0); dX += v.x * m; dZ += v.z * m; } } }   // MOUNTAIN PASS: round the ice and the cracks, clear of a fire (calm: along the edge, however keen it is to go on); the ICE GATE: off it, up a lane
     if (PASS.blizz.k > 0.05 && !s.pen && spd > 0) { const dn = downhill(s.x, s.z), bk = PASS.blizz.k * passK(sAt(s.x, s.z)) * T.blizz.push; dX += dn.x * bk * 0.3; dZ += dn.z * bk * 0.3; }   // (a blizzard pushes them down the mountain)
     if (meltOn && spd > 0 && !s.pen && MELT_GO.has(s.state)) { const v = meltPull(s.x, s.z); if (v) { const k = (s.state === 'flee' ? T.melt.path.run : T.melt.path.pull) * Math.max(1, Math.hypot(dX, dZ)); dX += v.x * k; dZ += v.z * k; } }   // (MELT: out of the snow, onto a melted path)
@@ -12015,7 +12019,6 @@ function hankRopeFree() {
     && (!hk.care || hk.care.kind === 'bury')
     && !hk.tending
     && !hk.digging
-    && !(hk.lift > 0)
     && !hankThreats(T.hankNap.wakeR).length
     && !fireDue()
     && !hk.rescue
@@ -12059,7 +12062,8 @@ function hankRope(R) {
   if (hk.ropeWant === R) {
     const e = hankRopeEnd(R);
     if (R.tug || e < 0 || !R.holders.length || G.time > hk.ropeWantT || !hankRopeFree()) { hk.ropeWant = null; hk.ropeAgain = G.time + 2; hk.goal = null; return; }
-    hk.ropeEnd = e; const m = ropeMouth(hk, _rmA);
+    hk.ropeEnd = e; if (hk.climb) return;   // (astride a fence: once he's over)
+    const m = ropeMouth(hk, _rmA);
     if (Math.hypot(R.x[e] - m.x, R.z[e] - m.z) < K.take || Math.hypot(R.x[e] - hk.x, R.z[e] - hk.z) < K.take) {
       hk.rope = R; hk.ropeI = e; hk.ropeWant = null; hk.goal = null; R.holders.push(hk); R.live = 2; R.found = true;
       ropeFx('bite', R.x[e], R.z[e]); tugStart(R);
@@ -12071,7 +12075,7 @@ function hankRope(R) {
   hank(null, pick(["A tug, is it?", "Oho! Gie's that!"]), { force: true });
 }
 // hankGoal: the far end of the rope he's after
-function hankRopeGoal() { const hk = HANK, R = hk.ropeWant; if (!R || !(hk.ropeEnd >= 0)) return null; return { x: R.x[hk.ropeEnd], z: R.z[hk.ropeEnd], stop: 0.35, noShy: true }; }
+function hankRopeGoal() { const hk = HANK, R = hk.ropeWant; if (!R || !(hk.ropeEnd >= 0)) return null; const x = R.x[hk.ropeEnd], z = R.z[hk.ropeEnd]; return { x, z, stop: 0.35, noShy: true, pen: penAt(x, z) }; }   // (in the pen he's in: no climbing out)
 // tugStep: he walks back, heaving on the beat (tiring in the end); a dog stepping in just then: he stumbles (GIVE)
 function hankTug(R, dt, beat, hk = HANK) {   // (hk: the VAGABOND too)
   const U = R.tug, K = hk === HANK ? T.rope.tug.hank : hk.isLlama ? T.llama.tug : hk.isWild ? T.wild.tug : hk.isChamp ? T.trial.tug : T.vag.tug, sd = hk.tugSide;   // (LLAMAS: as strong as it is: L.str; TRIALS: the champion)
@@ -12547,19 +12551,20 @@ expose(() => ({ BONES, spawnBone, killBone, updateBones, boneMass, puntK, boneGr
 
 // =====================================================================
 // NAVIGATION — A* on the 1 m grid so coyotes find their way round pens,
-// rocks and the river. Fences are rasterized into navFence for the search;
+// rocks and the river. Fences are rasterized into navFence for the search
+// (an open leaf too, where it hangs, for each search: navLeaf);
 // line-of-sight checks test the real fence segments (and the gate where it
 // actually hangs right now).
 // =====================================================================
 const navFence = new Uint8Array(GN);   // 1 = fence, 2 + pen index = that pen's gateway
-function stampSeg(s, val, rad) {
+function stampSeg(s, val, rad, keep) {   // keep: [k, was, …] to put back (navLeaf)
   const i0 = Math.max(0, Math.floor(Math.min(s.ax, s.bx) - rad - GMINX)), i1 = Math.min(GX - 1, Math.ceil(Math.max(s.ax, s.bx) + rad - GMINX));
   const j0 = Math.max(0, Math.floor(Math.min(s.az, s.bz) - rad - GMINZ)), j1 = Math.min(GZ - 1, Math.ceil(Math.max(s.az, s.bz) + rad - GMINZ));
   const abx = s.bx - s.ax, abz = s.bz - s.az, L2 = abx * abx + abz * abz || 1;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const x = GMINX + i, z = GMINZ + j, t = clamp(((x - s.ax) * abx + (z - s.az) * abz) / L2, 0, 1);
     const dx = x - (s.ax + abx * t), dz = z - (s.az + abz * t);
-    if (dx * dx + dz * dz <= rad * rad) { const k = j * GX + i; if (val === 1 || navFence[k] === 0) navFence[k] = val; }
+    if (dx * dx + dz * dz <= rad * rad) { const k = j * GX + i; if (keep && navFence[k] !== val) keep.push(k, navFence[k]); if (val === 1 || navFence[k] === 0) navFence[k] = val; }
   }
 }
 function stampNav() {   // (again after bought troughs go: VENDOR kitSet)
@@ -12570,6 +12575,13 @@ function stampNav() {   // (again after bought troughs go: VENDOR kitSet)
 }
 stampNav();
 const gateOpen = p => p.gateT > 0.45;
+// a leaf swung open, where it hangs now (the grid has each gate shut, in its gateway): a fence for one search, then put back
+const LEAF = [];
+function navLeaf(on) {
+  if (on) { for (const p of pens) if (!p.deck && Math.abs(p.phi || 0) > 0.2) stampSeg(p.gateSeg, 1, 0.75, LEAF); return; }
+  for (let i = 0; i < LEAF.length; i += 2) navFence[LEAF[i]] = LEAF[i + 1];
+  LEAF.length = 0;
+}
 function navFree(k) { const f = navFence[k]; return blk[k] === 0 && (f === 0 || (f > 1 && gateOpen(pens[f - 2]))); }
 function segX(ax, az, bx, bz, cx, cz, dx, dz) {
   const d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax);
@@ -12615,7 +12627,7 @@ function findPath(sx, sz, tx, tz, maxExp = 7000, haz = null) {   // haz: zones t
   NAV.calls++;
   const gen = ++NAV.gen, s = cellIdxAt(sx, sz), t = cellIdxAt(tx, tz), ti = t % GX, tj = (t / GX) | 0;
   const hOf = k => { const dx = Math.abs(k % GX - ti), dz = Math.abs(((k / GX) | 0) - tj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-  NAV.hn = 0; NAV.seen[s] = gen; NAV.g[s] = 0; NAV.from[s] = -1; heapPush(s, hOf(s));
+  NAV.hn = 0; NAV.seen[s] = gen; NAV.g[s] = 0; NAV.from[s] = -1; heapPush(s, hOf(s)); navLeaf(true);
   let best = s, bestH = hOf(s), exp = 0;
   while (NAV.hn > 0 && exp < maxExp) {
     const k = heapPop(); if (NAV.done[k] === gen) continue; NAV.done[k] = gen; exp++;
@@ -12633,6 +12645,7 @@ function findPath(sx, sz, tx, tz, maxExp = 7000, haz = null) {   // haz: zones t
       NAV.seen[nk] = gen; NAV.g[nk] = g; NAV.from[nk] = k; heapPush(nk, g + hOf(nk) * 1.05);
     }
   }
+  navLeaf(false);
   const cells = []; for (let k = best; k !== -1 && cells.length < 4000; k = NAV.from[k]) cells.push(k);
   cells.reverse();
   const pts = cells.map(k => ({ x: GMINX + k % GX, z: GMINZ + ((k / GX) | 0) }));
@@ -13960,7 +13973,7 @@ function falconCome(target) {   // (also the debug key V, and tests)
   return true;
 }
 function falconGrab(F, e) {
-  const C = T.falcon; F.target = null; F.state = 'carry'; F.t = 0; F.vy = 5; F.vx *= 0.3; F.vz *= 0.3;   // a heave of the wings: up and away
+  const C = T.falcon; F.target = null; F.state = 'carry'; F.t = 0; F.vy = F.boss && !e.isDog ? 0 : 5; F.vx *= 0.3; F.vz *= 0.3;   // a heave of the wings: up and away (THE GREAT FALCON with a sheep: no, it struggles off low)
   burst(e.x, e.y + 0.7, e.z, 14, '#d8d0c0', { speed: 3, up: 3, size: 0.14 }); Sound.screech(panOf(e.x, e.z), 0.18);
   if (e.isDog) {
     if (e.holding) releaseHold(e, false);
@@ -18316,10 +18329,10 @@ function updateHank(dt) {
   hk.swim = hk.trunks && hankDeep(hk.x, hk.z);   // RESCUE: in his trunks, out of his depth: swimming
   const spd = hk.asleep || d < g.stop || hk.easeAt ? 0 : hk.swim ? Math.min(T.rescue.swim, (d - g.stop) * 1.5 + 0.5)
     : g.rescue ? Math.min(T.rescue.run, (d - g.stop) * 2 + 0.6) * (overWater(hk.x, hk.z) ? 0.5 : 1)   // RESCUE: running
-    : (g.carry ? Math.min(T.remains.walk, (d - g.stop) * 1.1 + 0.4) : d > 20 ? T.hankJog : Math.min(T.hankWalk, (d - g.stop) * 1.1 + 0.4)) * (overWater(hk.x, hk.z) ? 0.45 : 1);   // wading the river: slow (VET: a body on his shoulders: steady)
+    : (g.carry ? Math.min(T.remains.walk, (d - g.stop) * 1.1 + 0.4) : d > 20 ? T.hankJog : Math.min(T.hankJog, T.hankWalk + (g.pace || 0), (d - g.stop) * 1.1 + 0.4 + (g.pace || 0))) * (overWater(hk.x, hk.z) ? 0.45 : 1);   // wading the river: slow (VET: a body on his shoulders: steady; a patient walking off: its pace on top)
   // keep clear of the flock and of walls: steer round, don't push through
   let ax = 0, az = 0;
-  if (!g.noShy && !hk.asleep) for (const s of G.sheep) { if (s.dead) continue; const ex = hk.x - s.x, ez = hk.z - s.z, e2 = ex * ex + ez * ez; if (e2 > 9 || e2 < 1e-6) continue; const e = Math.sqrt(e2), k = (3 - e) / 3; ax += ex / e * k; az += ez / e * k; }   // (noShy: lets him walk among the sheep)
+  if (!g.noShy && !hk.asleep && !hk.easeAt) for (const s of G.sheep) { if (s.dead) continue; const ex = hk.x - s.x, ez = hk.z - s.z, e2 = ex * ex + ez * ez; if (e2 > 9 || e2 < 1e-6) continue; const e = Math.sqrt(e2), k = (3 - e) / 3; ax += ex / e * k; az += ez / e * k; }   // (noShy: lets him walk among the sheep; standing easy: he stands)
   const sd = swimSdfAt(hk.x, hk.z); if (sd < 2) { const gr = swimGrad(hk.x, hk.z); ax += gr.x * (2 - sd) * 0.8; az += gr.z * (2 - sd) * 0.8; }
   if (!hk.trunks && !g.rescue && seaDeep(hk.x + ux * 1.5, hk.z + uz * 1.5)) { const gr = sdfGrad(hk.x, hk.z); ax += gr.x * 1.2; az += gr.z * 1.2; }   // OPEN WATER: dressed, he keeps out of the sea
   let tvx = ux * spd + ax * 1.5, tvz = uz * spd + az * 1.5;
@@ -19069,7 +19082,8 @@ function careGoal() {
     let ux = p ? p.x - s.x : hk.x - s.x, uz = p ? p.z - s.z : hk.z - s.z, l = Math.hypot(ux, uz);
     if (l < 1) { ux = hk.x - s.x; uz = hk.z - s.z; l = Math.hypot(ux, uz) || 1; }
     const r = s.r + T.hankR - 0.25;   // (a step in from his reach: one grazing on ahead of him, he keeps up with it close enough)
-    return { x: s.x + ux / l * r, z: s.z + uz / l * r, stop: 0.2, noShy: true, pen: p, face: s };
+    const ax = s.x - hk.x, az = s.z - hk.z, pace = Math.max(0, (s.vx * ax + s.vz * az) / (Math.hypot(ax, az) || 1));   // (walking on away from him: he steps it up as much, else he never closes)
+    return { x: s.x + ux / l * r, z: s.z + uz / l * r, stop: 0.2, noShy: true, pen: p, face: s, pace };
   }
   const g = j.g, sl = j.Y.slots[j.slot];
   if (j.phase === 'fetch') return { x: g.x, z: g.z, stop: 0.6, noShy: true, pen: penAt(g.x, g.z), face: g };
@@ -22841,13 +22855,14 @@ function duckHatch(hen, total) {   // → how many
   return n;
 }
 // a bunch with no drake (male) or no free hen: one comes over from a bunch within `seek` m with one to spare (or none to mate there). Both out
-// of sight: it's there; both near a dog: it walks over (the bunch pulls it in)
+// of sight: it's there (from within `seekFar`: it flies; else a bunch that's lost them all for good dies out); both near a dog: it walks over
+// (the bunch pulls it in)
 function duckVisit(g, male) {
   const L = T.duck.life, ok = male ? e => e.male && e.age >= L.grow && !e.grabbed && !e.heldBy : e => duckHenFree(e) && !e.heldBy;
-  let best = null, bd = L.seek; const gx = g.list.length ? g.cx : g.hx, gz = g.list.length ? g.cz : g.hz;
+  let best = null, bd = !g.active && !duckSeen(g) ? L.seekFar : L.seek; const gx = g.list.length ? g.cx : g.hx, gz = g.list.length ? g.cz : g.hz;
   for (const o of HERD.groups) {
     if (o === g || o.trial || !o.list.length) continue;
-    const d = Math.hypot(o.cx - gx, o.cz - gz); if (d >= bd) continue;
+    const d = Math.hypot(o.cx - gx, o.cz - gz); if (d >= bd || d >= L.seek && (o.active || duckSeen(o))) continue;
     const c = o.list.filter(ok), mates = o.list.some(male ? duckHenFree : e => e.male && e.age >= L.grow);
     if (c.length > 1 || (c.length && !mates)) { bd = d; best = c.sort((a, b) => duckOldK(a) - duckOldK(b))[0]; }
   }
@@ -23019,13 +23034,14 @@ function herdIdle(e, dt, K) {
   return _hdv;
 }
 function herdMove(e, dt) {
+  const px = e.x, pz = e.z;   // (where it stood: a dog's shove doesn't put it over a fence, PREV; the fences have the last word)
   e.x += e.vx * dt; e.z += e.vz * dt;
+  for (const d of G.dogs) { if (d.hopT > 0 || d.air || d.heldBy) continue; const dx = e.x - d.x, dz = e.z - d.z, m = e.r + T.dogR; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const dd = Math.hypot(dx, dz); if (dd < m && dd > 1e-4) { e.x = d.x + dx / dd * m; e.z = d.z + dz / dd * m; } }
   collideWorld(e, e.r, e.kind === 'duck' ? SWIM_SDF : WADE_SDF);
-  if (collideFences(e, e.r) && e.trial) {   // TRIALS: pushed square into a hurdle, it slides along it (round a gate's panel, a pen's wall)
+  if (collideFences(e, e.r, px, pz) && e.trial) {   // TRIALS: pushed square into a hurdle, it slides along it (round a gate's panel, a pen's wall)
     const nx = HIT.nx, nz = HIT.nz, vn = e.vx * nx + e.vz * nz;
     if (vn < -0.2) { let tx = -nz, tz = nx; if ((e.vx * tx + e.vz * tz || (e.id % 2 ? 1 : -1)) < 0) { tx = -tx; tz = -tz; } e.vx += tx * -vn * 0.8 - nx * vn; e.vz += tz * -vn * 0.8 - nz * vn; }
   }
-  for (const d of G.dogs) { if (d.hopT > 0 || d.air || d.heldBy) continue; const dx = e.x - d.x, dz = e.z - d.z, m = e.r + T.dogR; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const dd = Math.hypot(dx, dz); if (dd < m && dd > 1e-4) { e.x = d.x + dx / dd * m; e.z = d.z + dz / dd * m; } }
   const wet = e.kind === 'duck' && overWater(e.x, e.z);
   if (wet && !e.swim) herdFx('splash', e.x, e.z, 0.5);
   e.swim = wet; e.y = wet ? waterLevel(e.x, e.z) - 0.1 : groundY(e.x, e.z);
@@ -27293,7 +27309,9 @@ function wildLed(W, dt) {
   if (d) { const m = ropeMouth(d, _wnA), dd = Math.hypot(m.x - W.x, m.z - W.z); if (dd > K.lead.near) wildMove(W, m.x, m.z, Math.min(K.run, Math.hypot(d.vx, d.vz) + 2), dt, K.lead.near); else wildStop(W, dt); }
   else wildStop(W, dt);
   const p = penAt(W.x, W.z);
-  let near = 0; if (!p) for (const s of G.sheep) if (!s.dead && Math.abs(s.x - W.x) < K.joinR && Math.abs(s.z - W.z) < K.joinR && Math.hypot(s.x - W.x, s.z - W.z) < K.joinR && ++near >= 2) break;
+  // 2 sheep near him, or near the dog leading him (out in front: the sheep it walks up to back off past where he trails; LLAMAS' way)
+  const by = (e, s) => Math.abs(s.x - e.x) < K.joinR && Math.abs(s.z - e.z) < K.joinR && Math.hypot(s.x - e.x, s.z - e.z) < K.joinR;
+  let near = 0; if (!p) for (const s of G.sheep) if (!s.dead && (by(W, s) || (d && by(d, s))) && ++near >= 2) break;
   if ((p && !p.deck) || near >= 2) wildJoin(W);
 }
 // one of the flock now: a sheep where he stands (his name, his looks), new blood

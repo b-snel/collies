@@ -18,7 +18,7 @@
 - **Strays** (`CATS`, `T.cat`): by each camp the flock comes within `near` of, round(`ecoN('cats')` × `share`) (≤ `max`; `catStrays`): mostly
   moggies, `pure` a purebred (`CAT_BREED_IDS`, a coat < `CAT_COATS`; by the mountain camp and the Trading Post `cold` a Norwegian Forest
   Cat), a queen's kittens (`kit`, mostly her breed); each a hideout (`catHideout`: by the
-  cemetery, round the back of the pen, off the trail). Gone past `far` (not a follower; `catCamps`). By day in the hideout loafing, asleep,
+  cemetery, round the back of the pen, off the trail). Gone past `far` (not a follower, nor her kittens; `catCamps`). By day in the hideout loafing, asleep,
   grooming (`catIdle`; under cover: `c.cover`); `dusk`…`dawn` (or hungry) out hunting round the camp (`catArea`: the hungrier, the further; a
   lone one roams now and then, `roamT`). Shy (`catDogs`): a dog coming on within `shy` (sprinting ×1.6): off (`catRun`); just standing: it
   watches; lying still past `lie`: fine; cornered within `corner`: a hiss, right on it (`swipe` m): a swipe (the dog stunned), then off. A

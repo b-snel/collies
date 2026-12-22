@@ -24,7 +24,7 @@
     (`p.leadT`).
   - **Apples** (`APPLE_TREES`, `APPLES`, `T.apple`): a pounce into the trunk
     (or a flying sheep) shakes some down; hungry sheep go for one before grass
-    (state `'apple'`, `appleFor`; one standing on another's: they swap, `appleSwap`), even tagging along with the flock (`T.apple.look`); a still dog only
+    (state `'apple'`, `appleFor`; one standing on another's: they swap, `appleSwap`; munching, a jostle up to `jostle` m doesn't stop it), even tagging along with the flock (`T.apple.look`); a still dog only
     gets room. Grab one (`holdKind 'apple'`, `a.dog`): let go, dropped at the nose, running, lobbed
     (`moveApples`). Held out by a still dog (`appleHeldOut`, `T.apple.take`): a hungry sheep comes and
     takes it (`appleTaken`; that dog doesn't scare it: `appleFriend`). Penned: only ones in its pen. They grow back.

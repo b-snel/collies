@@ -60,7 +60,7 @@ Issue #176. Sections: LINEAGE (after FLOCK SAVE), WILD RAMS (after LLAMAS). Test
   creeping, a dog gets close. Found within `findR` (🌿 ♈, Hank, the `wild` hint).
   - **Capture** as a llama's (docs/ropes.md): a dog dragging a rope within `catchR` (`wildCatch`, `ropeTakes`, `wildRope`): `R.wild`, round his horns
     (`wildNeck`), a tug (`e.npc`, `hankTug` with `T.wild.tug`). He wins: bolts, wary `waryH` h. Lost: broken, `led` (`wildLed`). Two of
-    the flock within `joinR`, or a pen: `wildJoin`, a sheep where he stands (his name, his fleece as `look.wool`, stubborn), `wild`.
+    the flock within `joinR` of him or of the dog leading him (a llama's way), or a pen: `wildJoin`, a sheep where he stands (his name, his fleece as `look.wool`, stubborn), `wild`.
 - **The road ram** (`W.road`, `ROAD`, `T.wild.road`: its own switch, off in ?sim; `roadMake`): every journey, on the road halfway along leg 0
   (`ROAD.s`, on along to clear ground at load: no dice), facing the corral, his rope coiled `rope` m in front (`ROAD.R`, `R.road`: made the
   first time he is, ROPES' next: the same index on every screen; `R.cue` while he's out there: its "grab me" mark). The lesson: bring him the rope.

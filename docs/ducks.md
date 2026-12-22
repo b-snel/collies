@@ -14,7 +14,8 @@
   Grown: on its own. **Old** from `old` (`duckOldK`): paler, slower (`slow`, `e.pep`); gone at `e.life` (a few feathers). **Mating** (by day): a
   grown drake and a free hen in a bunch (`duckHenFree`: no brood, no clutch, not too old), `mateP` an hour × room (1 − n / `cap`, clutches to come
   counted; ♥); she hatches `clutch` ducklings `incubH` h on (`e.clutch`, `duckHatch`), her coat or the drake's (`e.dad`). No drake (or hen) in a
-  bunch: one comes over from a bunch within `seek` m with one to spare (`duckVisit`; out of sight: it's there; both near: it walks). Never past
+  bunch: one comes over from a bunch within `seek` m with one to spare (`duckVisit`; both out of sight: it's there, from within `seekFar`: it
+  flies, so a far bunch left all drakes or all hens doesn't die out; both near: it walks). Never past
   `T.duck.max`. `duckLife`: every `tick` h, every bunch, near or far (`HERD.lifeH`, `HERD.born`, `HERD.died`).
 - **Imprint** (IMPRINT): a duckling whose mum dies (`e.orphan`, `herdRemove`) takes the first dog within `imprintR` m for its mum (`duckImprint`,
   `e.dog`, ♥, cheeps): trails it in a line (`duckLead`, `dogGap` m back; a walking dog outruns them, creeping it doesn't; left behind, they
@@ -30,7 +31,7 @@
   no alerts (`preyWild`: no toast, Hank, hint, rumble, "Saved!", red arrow; the night still fast-forwards).
 - **HERD** (the small-herd mover, `herdStep`; `T.herd[kind]`; the trials' sheep and ducks too): a dog's pressure as the sheep feel it
   (`T.pressR` × `press`, bent toward a moving dog's heading; lying by: settles them), momentum (`mom` s), contagion (calm ones join movers),
-  a bunch (`bunch`, `space`), stress and panic (weaving). A duck flaps up and off (`herdFly`: `fly.close`, a sprinter within `fly.sprint`,
+  a bunch (`bunch`, `space`), stress and panic (weaving). A dog's shove never puts one over a fence (`herdMove`: the fences last, `PREV`). A duck flaps up and off (`herdFly`: `fly.close`, a sprinter within `fly.sprint`,
   a pounce, a bark harder than `fly.bark`) and lands a few metres off. A bark scatters them (`herdBark`: herding, not a nag). A pounce:
   bonked (a sheep flies, a duck flaps up: `herdBonked`). ✊ (`herdGrip`, `herdHoldKind`: `duck` / `tsheep` in `T.grabKinds`) carries one;
   let go on the run: flung (`herdLaunch`; a duck flaps down slowly). `e.state` 'idle' 'graze' 'walk' 'move' 'fly' 'air' 'held' 'sleep'

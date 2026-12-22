@@ -23,6 +23,8 @@
   best green patch near a flockmate, not by a den or brambles, shouldering
   through (`grassDash`, `heft`). Hungry on good grass: less flock pull (`stay`),
   lets a calm drift go by (`tuck`), food beats flock (`want`).
+- **The bell ewe** (`s.bell`, `bellPull`): on the move, fed ones within `T.bellR` behind and beside her go her way; not one
+  over `T.bellAhead` m ahead (she's coming to it: back to the flock, it'd go off ahead of her, on and on).
 - **Scared sheep poop** (`T.poop`, `poopFx`, `POOP`, drawing only): past `at` stress or panic, now and then a few pellets out the back
   (`Sound.prrt`); they bounce, lie `life` s, shrink away. Each screen its own; `poopFx` is an fx (guests get it).
 - **Lost sheep panic.** No flockmate within `T.lonely.far` (fences don't
@@ -40,7 +42,7 @@
   (not the deck). Put in or eaten anywhere: the pool; each pen shows as much as it holds. Start: the most any pen had.
 - **Salt** (`s.salt`) runs down slowly (~8 days); out too long = death. Camp
   licks start stocked (`campStock`); sheep lick rocks in passing; lumps go to
-  the pen's lick.
+  the pen's lick. Salty ones step livelier (`saltPep`), not one only tagging along (`tag`: the movers' pace × 0.88, else it never dies out).
 - **Water** (`s.thirst` 0…1, `T.water`): rises daily; parched too long =
   death. Each pen: a water trough (`pen.water`, on the side facing the nearest water: `waterDir`, `kitRing`) and a bucket (`BUCKETS`). Hold
   grab to carry a bucket (one per dog, mouth full); let go: set down
@@ -53,6 +55,9 @@
   not out. Troughs and licks collide as whole boxes, before the fence (`p.solids`; their `box` segs skipped):
   nobody's rolled round a corner and out the back, and a box's push can't put anything (dogs too) over the
   fence. Not after air, a carry, a gate's sweep (`fenT = -1`) or a move further than a shove.
+- **An open gate leaf** (`p.gateSeg`): pressed into it, a sheep slides along it off its free end, not into the hinge
+  corner; past the end, round it (`T.gateRound`), not shoved on out. Each A* search (`findPath`) fences it where it hangs
+  (`navLeaf`; the grid has gates shut): a way round the pen goes round its free end, not through it.
 - **Ram bravery** (`s.brave` 0…1, `T.brave`): under `ramMin` a ram never
   fights, braver ones charge more and further, past `cougar` cougars too.
   Lambs take mostly the sire's (`sireBrave`). Scales everyone's stress gain.

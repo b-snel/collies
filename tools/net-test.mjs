@@ -433,6 +433,7 @@ try {
   await B.page.keyboard.down('Enter'); await sleep(holdS * 1000 + 500); await B.page.keyboard.up('Enter');
   await sleep(300);
   const dawnGone = await B.page.evaluate(() => document.getElementById('dawn').classList.contains('hidden') && !GAME.DAWN.open);
+  await until(A, () => !GAME.G.menus.length, null, 5000).catch(() => {});   // (the guest's closing reaches the host: a busy box, later)
   const dawnMenus = await A.page.evaluate(() => GAME.G.menus.join());
   check('the dawn report: on the guest too, its own (names a lamb: the host has it); the world waits only while both are open; each closes its own',
     dawnB.shown && dawnB.text.includes('Tumble') && dawnB.inputs === 1 && dawnB.paused && dawnNamed === 'Puddle' && /▶/.test(dawnStill || '') && dawnGone && dawnMenus === '',
@@ -458,10 +459,14 @@ try {
     requestAnimationFrame(() => { d.player.bot = { mx: CAM_R.x, my: -CAM_F.x, grab: true }; setTimeout(() => { d.player.bot = { grab: true }; }, 1200); });
     return { i: R.i, back };
   });
-  await sleep(3500);   // (dragged 1.2 s, then it slides to a stop)
-  const ropeH = await A.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.kind !== 'net'); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
-  const ropeG = await B.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.slot === 0); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
-  const ropeErr = Math.max(...ropeH.x.map((x, k) => Math.hypot(x - ropeG.x[k], ropeH.z[k] - ropeG.z[k])));
+  await sleep(1500);   // (dragged 1.2 s, then it slides to a stop: on the host, then the guest's caught up; a loaded machine's slow to, so wait for it)
+  await until(A, i => { const R = GAME.ROPES[i]; let m = 0; for (let k = 0; k < R.n; k++) m = Math.max(m, Math.abs(R.x[k] - R.px[k]), Math.abs(R.z[k] - R.pz[k])); return m < 0.002; }, ropeAt.i, 8000).catch(() => {});
+  let ropeH, ropeG, ropeErr = Infinity;
+  for (const t0 = Date.now(); ropeErr >= 0.3 && Date.now() - t0 < 5000; await sleep(200)) {
+    ropeH = await A.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.kind !== 'net'); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
+    ropeG = await B.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.slot === 0); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
+    ropeErr = Math.max(...ropeH.x.map((x, k) => Math.hypot(x - ropeG.x[k], ropeH.z[k] - ropeG.z[k])));
+  }
   const place = () => A.page.evaluate(i => {   // the guest's dog by the end the host's isn't holding, facing it; else further in, till Ⓧ there takes the rope (not a dog by it)
     const R = GAME.ROPES[i], a = GAME.G.dogs.find(d => d.player.kind !== 'net'), b = GAME.G.dogs.find(d => d.player.kind === 'net');
     a.vx = a.vz = 0; a.player.bot = { grab: true };   // (the host's dog still, holding on)
@@ -568,9 +573,9 @@ try {
   await tap(B, '#barnBreed [data-dbr="1"]');   // …then the next one (a Shetland Sheepdog: one coat; the length kept for later)
   await tap(B, '#barnCoat [data-coat="#8d929c"]');   // (blue merle: one of its coats)
   await B.page.fill('#barnName', 'Mossy');
-  await until(A, () => { const d = GAME.G.dogs.find(d => d.player.kind === 'net'); return d.role === 'huntaway' && d.netLook && d.netLook.breed === 'sheltie' && d.netLook.coat === '#8d929c' && d.player.name === 'Mossy'; }, null, 5000).catch(() => {});
+  await until(A, () => { const d = GAME.G.dogs.find(d => d.player.kind === 'net'); return d.role === 'huntaway' && d.netLook && d.netLook.breed === 'sheltie' && d.netLook.coat === '#8d929c' && d.player.name === 'Mossy'; }, null, 15000).catch(() => {});
   const gd2 = await A.page.evaluate(() => { const d = GAME.G.dogs.find(d => d.player.kind === 'net'); return { role: d.role, breed: d.netLook && d.netLook.breed, hair: d.netLook && d.netLook.hair, coat: d.netLook && d.netLook.coat, collar: d.netLook && d.netLook.collar, name: d.player.name, roster: NET.roster.map(r => r.n).join() }; });
-  await until(B, () => { const d = GAME.G.dogs.find(d => d.player.slot === NET.slot); return d && d.netLook && d.netLook.coat === '#8d929c' && d.role === 'huntaway'; }, null, 5000).catch(() => {});
+  await until(B, () => { const d = GAME.G.dogs.find(d => d.player.slot === NET.slot); return d && d.netLook && d.netLook.coat === '#8d929c' && d.role === 'huntaway'; }, null, 15000).catch(() => {});   // (a busy box: the host's backed off, later)
   const gd2B = await B.page.evaluate(() => { const d = GAME.G.dogs.find(d => d.player.slot === NET.slot); return { coat: d.netLook && d.netLook.coat, breed: d.netLook && d.netLook.breed, role: d.role }; });
   check("…its own dog: just its own listed; role, breed, coat length, colour and name picked there reach the host (collar: its slot's) and come back on its screen",
     gDogs === '1:1' && gd2.role === 'huntaway' && gd2.breed === 'sheltie' && gd2.hair === 'smooth' && gd2.coat === '#8d929c' && gd2.collar === '#3d8ef0' && gd2.name === 'Mossy' && /Mossy/.test(gd2.roster)
@@ -586,11 +591,12 @@ try {
   await Promise.all([A, B].map(P => until(P, () => /Paused/.test(document.getElementById('menuBadge').textContent), null, 3000).catch(() => {})));
   const hb = await A.page.evaluate(() => ({ paused: GAME.G.paused, dogs: GAME.barnDogs().join(), badge: document.getElementById('menuBadge').textContent }));
   const hbB = await B.page.evaluate(() => ({ paused: GAME.G.paused, badge: document.getElementById('menuBadge').textContent }));
-  await B.page.keyboard.press('Escape'); await sleep(300);
+  await B.page.keyboard.press('Escape');
+  await until(A, () => !GAME.G.paused, null, 5000).catch(() => {});   // (the guest's leaving reaches the host: a busy box, later)
   const hb2 = await A.page.evaluate(() => GAME.G.paused);
   const kept = await B.page.evaluate(() => { const L = (JSON.parse(localStorage.getItem(GAME.DOGS_KEY) || '{}').looks || [])[0] || {}; return [L.role, L.breed, L.coat, L.hat].join(); });
   await A.page.evaluate(() => GAME.closeBarn());
-  await sleep(300);
+  await Promise.all([A, B].map(P => until(P, () => !GAME.G.paused && !GAME.BARN.open && !GAME.G.menus.length, null, 5000).catch(() => {})));
   const hb3 = await Promise.all([A, B].map(P => P.page.evaluate(() => [GAME.G.paused, GAME.BARN.open, GAME.G.menus.join()].join())));
   check('both screens in the barn: the world waits ("⏸ Paused" over both barns; the host lists only its own dogs); one leaves: it goes on (the guest keeps its dog on its device)',
     hb.paused && hb.dogs === '0' && /Paused/.test(hb.badge) && hbB.paused && /Paused/.test(hbB.badge) && !hb2 && hb3.join() === 'false,false,,false,false,' && kept === 'huntaway,sheltie,#8d929c,crown', { hb, hbB, hb2, hb3, kept });

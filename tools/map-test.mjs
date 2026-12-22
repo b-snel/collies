@@ -39,6 +39,7 @@ const r3 = await h.page.evaluate(() => {
 ok('land drawn where uncovered, parchment elsewhere', r3.seen === 255 && r3.unseen === 0, r3);
 
 // 4. the minimap: bottom left, over the controls bar while it's up; touch: under the flock panel; drawn
+await h.page.waitForFunction(() => getComputedStyle(GAME.MAP.el).opacity === '1', null, { timeout: 60000 }).catch(() => {});   // (it fades in with the HUD: .6 s of real time, frames permitting)
 const r4 = await h.page.evaluate(() => {
   const { MAP, renderOnce, T } = GAME, bar = document.getElementById('ctlBar'), place = () => {
     renderOnce(T.map.every); const f = document.getElementById('flock').getBoundingClientRect(), m = MAP.el.getBoundingClientRect(), cb = bar.getBoundingClientRect();
@@ -57,12 +58,13 @@ ok('and is drawn', r4.mid === 255 && r4.op === '1', r4);
 
 // 4b. at the vagabond's wares (laid out): the pen they go to pinned on the minimap (📍)
 const r4b = await h.page.evaluate(() => {
-  const { G, MAP, MARKET: st, VAG, pens, postPen, renderOnce } = GAME, d = G.dogs[0], x0 = st.x, z0 = st.z, s0 = VAG.st;
+  const { G, T, MAP, MARKET: st, VAG, pens, postPen, renderOnce } = GAME, d = G.dogs[0], x0 = st.x, z0 = st.z, s0 = VAG.st;
   VAG.st = 'pitch'; VAG.out = true;   // (his wares out: he's off in ?sim)
   const cx = MAP.el.getContext('2d'), orig = cx.drawImage; let n = 0;
   cx.drawImage = function (...a) { n++; return orig.apply(this, a); };
   const draws = () => { n = 0; MAP.redraw = true; renderOnce(1 / 60); return n; };
-  const away = draws(); st.x = d.x; st.z = d.z; const at = draws(); st.x = x0; st.z = z0; const after = draws(); cx.drawImage = orig;
+  const far = () => { st.x = d.x + T.vendor.near * 3; st.z = d.z; };   // (his pitch is the dice's: it can be by the dog)
+  far(); const away = draws(); st.x = d.x; st.z = d.z; const at = draws(); far(); const after = draws(); st.x = x0; st.z = z0; cx.drawImage = orig;
   VAG.out = false; VAG.st = s0;
   return { away, at, after, pen: !!(pens[st.sel] || postPen) };
 });

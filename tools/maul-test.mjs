@@ -8,7 +8,7 @@
 //            (not toward its tree), lands dazed, then limps home slower (a dog catches it)
 //   chase    a dog chases a bonked cougar home: bonked flying again and again till it's up a tree
 //   barks    barks spook a cougar T.barkWise times, then it comes for the dog
-//   grab     a dog grabs a cougar: held (and the sheep it was dragging saved), sooner or later it scratches (hp lost) and is off;
+//   grab     a dog grabs a cougar: held (and the sheep it was dragging saved), sooner or later (puff kept up) it scratches (hp lost) and is off;
 //            grabbed again and shaken all the while: never scratches, tossed flying
 //   knock    a sheep punted up into a cougar on its limb: knocked out of the tree, flying, lands dazed
 import { open } from './harness.mjs';
@@ -68,7 +68,7 @@ const run = scen => h.page.evaluate(async scen => {
     const s = living().find(o => !o.lamb && !o.ram); face(); GAME.cougarGrab(k, s); d.x = k.x + ux * 1.6; d.z = k.z + uz * 1.6;
     const saved0 = G.stats.saved; p.bot = { grab: true }; step(0.025);
     const held = d.holding === k && k.state === 'held', saved = G.stats.saved - saved0, free = !s.grabbed;
-    let t = 0; while (t < 20 && d.holding === k) { step(0.025); t += 0.025; }
+    let t = 0; while (t < 20 && d.holding === k) { d.stamina = 1; step(0.025); t += 0.025; }   // (puff kept up: tired, it slips after ~6 s, and some seeds don't scratch by then)
     const scratch = { t: +t.toFixed(2), lost: +(1 - d.hp).toFixed(3), let: d.holding !== k, st: k.state };
     p.bot = {}; for (let i = 0; i < 40; i++) step(0.025);
     // again, shaking it all the while

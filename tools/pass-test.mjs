@@ -9,8 +9,8 @@
 //   torch     a dog grabs a camp's stick, dips it in the lit fire: alight; carried up into the snow it melts it: grass under it, eaten;
 //             lying lit on the ice: the ice melts, no slide; a lit one lights a cold camp's fire; it burns out; off the mountain: home again
 //   melt      a lit fire melts its camp; melted snow snows over slowly, in a blizzard fast (the grass buried again); a new journey: all snow
-//   path      (seeded) a path melted up the snow, veering off to one side: the flock keeps to it, left alone and driven (was: up the middle, in
-//             the snow); the grass alone (path off) much less
+//   path      (seeded) a path melted up the snow, veering off to one side: the flock keeps to it, left alone and driven (3 goes) (was: up the
+//             middle, in the snow); the grass alone (path off) much less
 //   hank      the fire before anything: lit before a patient's seen to; no burials up here; the next fire up, not one left behind;
 //             asleep by one burning low: up to stoke it
 //   blizzard  only for hanging about: the dog idle by day, idle h on (Hank warns first); on the move, or by night: none; it piles snow on
@@ -247,12 +247,12 @@ if (!only || only === 'path') {
     const { G, T, PASS, ICES, CREVS, pathPoint, sAt, living, trailInfo, meltDisc, meltAt } = GAME;
     // a path melted up the snow from the flock (as a dog with a lit torch leaves one), veering off to one side (side × 8 m over 25 m), on
     // up past where it's measured. mode none: no path; grass: melted, but T.melt.path off (only the grass under it); on: as tuned.
-    // Seeded (Math.random; G.time fixed): every mode sees the same dice. No ice or cracks. on: the share of sheep (in the band 8…62 m up)
-    // within 2.5 m of its line, snow: the share in the snow
+    // Seeded (Math.random; G.time fixed), but what ran before still nudges a go: driven, a go's a toss-up (the grass alone 0.15…0.63 on it,
+    // 132 goes), so the mean of 3 (3 dice). No ice or cracks. on: the share of sheep (in the band 8…62 m up) within 2.5 m of its line, snow: the share in the snow
     const rand = Math.random, seeded = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const ice = ICES.slice(), crev = CREVS.slice(), keep = T.melt.path.on; let nT = 0;
-    const trial = (mode, s0, side, drive, secs) => {
-      Math.random = seeded(7); G.time = 2e6 + ++nT * 1e4; ICES.length = CREVS.length = 0;
+    const trial = (mode, s0, side, drive, secs, seed) => {
+      Math.random = seeded(seed); G.time = 2e6 + ++nT * 1e4; ICES.length = CREVS.length = 0;
       setup(s0, { hour: 10, dogS: drive ? s0 - 12 : s0 - 60, hankS: s0 - 20 }); for (const f of PASS.fires) if (!f.base) f.fuel = 0;
       for (const o of living()) o.wool = 1;
       T.melt.path.on = mode === 'on'; const lat = s => side * 8 * Math.min(1, Math.max(0, (s - s0 - 4) / 25));
@@ -266,8 +266,8 @@ if (!only || only === 'path') {
       G.players[0].bot = {}; const ds = living().reduce((a, o) => a + sAt(o.x, o.z), 0) / living().length - c0;
       return { on: +(on / Math.max(1, n)).toFixed(2), snow: +(snow / Math.max(1, n)).toFixed(2), ds: +ds.toFixed(1) };
     };
-    const out = {};
-    for (const [k, s0, side, drive, secs] of [['idle', 1290, 1, false, 70], ['driven', 1395, -1, true, 60]]) { out[k] = {}; for (const mode of ['none', 'grass', 'on']) out[k][mode] = trial(mode, s0, side, drive, secs); }
+    const out = {}, mean = a => Object.fromEntries(['on', 'snow', 'ds'].map(k => [k, +(a.reduce((t, o) => t + o[k], 0) / a.length).toFixed(k === 'ds' ? 1 : 2)]));
+    for (const [k, s0, side, drive, secs, n] of [['idle', 1290, 1, false, 70, 1], ['driven', 1395, -1, true, 60, 3]]) { out[k] = {}; for (const mode of ['none', 'grass', 'on']) out[k][mode] = mean([...Array(n)].map((_, i) => trial(mode, s0, side, drive, secs, 7 + i))); }
     ICES.push(...ice); CREVS.push(...crev); Math.random = rand; T.melt.path.on = keep;
     return out;
   });
@@ -553,7 +553,10 @@ if (!only || only === 'fires') {
     out.lit = { held, lit, dropped, from: +from.toFixed(1), hp: [hp0, YETI.hp] };
     // his pen's campfire: Hank leaves it while he's up; him beaten, the flock by it: Hank lights it
     setup(pf.s - 8, { hour: 11, yeti: true, hankS: pf.s - 14, dogS: pf.s - 8 }); PASS.fires.forEach(f => { f.fuel = f.pen ? 0 : 9; }); YETI.next = 1e9; YETI.buttCd = 1e9; run(6); out.penUp = pf.fuel > 0;
-    GAME.yetiBeaten('fire'); out.penT = +run(60, () => pf.fuel > 0).toFixed(1);
+    GAME.yetiBeaten('fire');
+    const p = pathPoint(pf.s - 8, 0), q = pathPoint(pf.s - 18, 0), d2 = G.dogs[0]; d2.x = q.x; d2.z = q.z; d2.vx = d2.vz = 0;   // (the flock by it again, calm: him up, it ran for the cave; on by the gap, it'd wake the harbour)
+    living().forEach((o, i) => Object.assign(o, { x: p.x + (i % 4) * 1.5 - 2.2, z: p.z + Math.floor(i / 4) * 1.5 - 2.2, vx: 0, vz: 0, state: 'idle', fire: null, fear: 0, panic: 0, stress: 0 }));
+    out.penT = +run(60, () => pf.fuel > 0).toFixed(1);
     return out;
   });
   ok(`every campfire up here's real (${r.fires.map(f => f.kind).join(', ')}): a lit torch lights it, it lights a torch, it's warm, its stick by it; a sheep in it catches (not in the hearth)`,
@@ -576,8 +579,8 @@ if (!only || only === 'fight') {
     let t = 0, phase = 'fetch', tgt = null, t0 = 0, hp = T.yeti.hp, tries = 0, bowled = 0, wasAir = false, pth = null, pthT = -1, pthTo = null;
     const step = bot => { G.players[0].bot = bot; GAME.step(0.025); t += 0.025; if (D.air && !wasAir) bowled++; wasAir = !!D.air; };
     const go = (x, z, extra = {}) => {
-      if (t - pthT > 0.3 || !pthTo || Math.hypot(pthTo[0] - x, pthTo[1] - z) > 1.5) { pthT = t; pthTo = [x, z]; const p = findPath(D.x, D.z, x, z, 20000); pth = p && p.length > 2 ? p : null; }
-      if (pth) { let i = 1; while (i < pth.length - 1 && Math.hypot(pth[i].x - D.x, pth[i].z - D.z) < 1.4) i++; if (Math.hypot(x - D.x, z - D.z) > 2.5) { x = pth[i].x; z = pth[i].z; } }
+      if (t - pthT > 0.3 || !pthTo || Math.hypot(pthTo[0] - x, pthTo[1] - z) > 1.5) { pthT = t; pthTo = [x, z]; const p = findPath(D.x, D.z, x, z, 20000); pth = p && p.length > 1 ? p : null; }
+      if (pth) { let i = 0; while (i < pth.length - 1 && Math.hypot(pth[i].x - D.x, pth[i].z - D.z) < 1.4) i++; if (Math.hypot(x - D.x, z - D.z) > 2.5) { x = pth[i].x; z = pth[i].z; } }   // (its first corner too: in a nook, the way out)
       const b = SNOWBALLS.find(b => Math.hypot(b.x - D.x, b.z - D.z) < b.r + 2.6 && (D.x - b.x) * b.vx + (D.z - b.z) * b.vz > 0);
       return toward(x - D.x, z - D.z, { ...extra, jump: !!b });
     };
@@ -846,11 +849,12 @@ if (!only || only === 'burn') {
 
 if (!only || only === 'uphill') {
   const r = await ev(() => {
-    const { G, T, PASS, ICES, CREVS, GATE, pathPoint, sAt, living, step, iceK, crevAt, gateIce, gateMelt, gateScan, meltDisc } = GAME, U = T.pass.up;
+    const { G, T, PASS, ICES, CREVS, GATE, pathPoint, sAt, trailInfo, living, step, iceK, crevAt, gateIce, gateMelt, gateScan, meltDisc } = GAME, U = T.pass.up;
     const fc = () => { const L = living(); let x = 0, z = 0, s = 0; for (const o of L) { x += o.x; z += o.z; s += sAt(o.x, o.z); } return { x: x / L.length, z: z / L.length, s: s / L.length }; };
     const clearAt = (s0) => [0, 3, -3, 6, -6, 9, -9].find(l => { const p = pathPoint(s0, l); for (let i = 0; i < 16; i++) { const x = p.x + (i % 4) * 1.5 - 2.2, z = p.z + Math.floor(i / 4) * 1.5 - 2.2; if (iceK(x, z) > 0 || iceK(x + 2, z) > 0 || iceK(x - 2, z) > 0 || iceK(x, z + 2) > 0 || iceK(x, z - 2) > 0 || crevAt(x, z, 2)) return false; } return true; }) ?? 0;
     // the flock at s0 (clear of the ice), fires lit; idle / a dog sweeping up behind it at a walk / a dog crossing it from one side;
-    // up: UP on or off (off: as it was). Δs: how far up the trail it got (low: its lowest; back: sheep that got back past the dog).
+    // up: UP on or off (off: as it was). Δs: how far up the trail it got (low: its lowest; back: sheep that got back past the dog, within a
+    // walking dog's reach across the trail: one on the far side of it is a straggler, the last one's).
     // Seeded (seed: Math.random; G.time fixed), so on and off see the same dice. The ice gate melted through (all of it), but with shut: it's up, no lane;
     // lane: a lane melted up it (lat 0)
     const rand = Math.random, seeded = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -858,19 +862,20 @@ if (!only || only === 'uphill') {
     const trial = (up, s0, o) => {
       Math.random = seeded(o.seed ?? 7); G.time = 1e6 + ++nT * 1e4;
       U.on = up; const ice = ICES.slice(), crev = CREVS.slice(); if (o.clear) { ICES.length = 0; CREVS.length = 0; }
-      setup(s0, { hour: 10, lat: o.clear ? 0 : clearAt(s0), dogS: s0 - (o.sweep ? 12 : 60), hankS: s0 - 20 }); if (!o.shut && !o.lane) gateMelt(true);   // (the sweep: from just behind it)
+      const lat = o.clear ? 0 : clearAt(s0);   // (off the middle, clear of the ice: the sweep walks up its line, from just behind it)
+      setup(s0, { hour: 10, lat, dogS: s0 - (o.sweep ? 12 : 60), dogLat: o.sweep ? lat : 0, hankS: s0 - 20 }); if (!o.shut && !o.lane) gateMelt(true);
       if (o.lane) { const I = T.iceGate; for (let s = I.s0 - 2; s <= I.s1 + 2; s += 0.5) { const m = pathPoint(s, 0); meltDisc(m.x, m.z, 2.2, 1.5, 1); } gateScan(); }
       for (const f of PASS.fires) f.fuel = 0; for (const i of o.lit) PASS.fires[i].fuel = 9;
       for (const s of living()) { s.wool = 1; s.cold = o.cold || 0; }
       const d = G.dogs[0], c0 = fc(), p0 = pathPoint(c0.s, 0), f = o.fire != null ? PASS.fires[o.fire] : null; let low = 0, back = 0, slid = 0, fell = 0, warmBehind = 0, near = 1e9, gate = 0;
       if (o.side) { const p = pathPoint(c0.s, o.side * 13); d.x = p.x; d.z = p.z; }
       for (let t = 0; t < o.t; t += 0.025) {
-        if (o.sweep) { const p = pathPoint(c0.s - 10 + t * 1.2, 0), l = Math.hypot(p.x - d.x, p.z - d.z); G.players[0].bot = l > 0.6 ? toward(p.x - d.x, p.z - d.z, l < 3 ? { creep: true } : {}) : {}; }
+        if (o.sweep) { const p = pathPoint(c0.s - 10 + t * 1.2, lat), l = Math.hypot(p.x - d.x, p.z - d.z); G.players[0].bot = l > 0.6 ? toward(p.x - d.x, p.z - d.z, l < 3 ? { creep: true } : {}) : {}; }
         else if (o.side) G.players[0].bot = t < 5 ? toward(-p0.nx * o.side, -p0.nz * o.side) : { lie: true };
         step(0.025);
-        const c = fc(), ds = sAt(d.x, d.z); low = Math.min(low, c.s - c0.s); if (f) near = Math.min(near, Math.hypot(c.x - f.x, c.z - f.z));
+        const c = fc(), ds = sAt(d.x, d.z), dl = trailInfo(d.x, d.z).lat; low = Math.min(low, c.s - c0.s); if (f) near = Math.min(near, Math.hypot(c.x - f.x, c.z - f.z));
         for (const s of living()) {
-          if (o.sweep && !s.wasBack && sAt(s.x, s.z) < ds - 2) { s.wasBack = true; back++; }
+          if (o.sweep && !s.wasBack && sAt(s.x, s.z) < ds - 2 && Math.abs(trailInfo(s.x, s.z).lat - dl) < T.pressR.walk) { s.wasBack = true; back++; }
           if (s.slide && s.slide.kind === 'ice' && !s.slid) { s.slid = true; slid++; } if (!s.slide) s.slid = false;
           if (s.crev && !s.fell) { s.fell = true; fell++; }
           if ((o.shut || o.lane) && !s.onGate && gateIce(s.x, s.z) > 0.5) { s.onGate = true; gate++; }

@@ -238,7 +238,7 @@ if (want('mate')) {
     const f = herdGroup('duck', H.P.x + 40, H.P.z, { found: true }); for (let i = 0; i < L.cap; i++) herdMake('duck', H.P.x + 40 + i * 0.3, H.P.z, { grp: f, male: i < 3, age: 4, life: 50 }); updateHerds(0, 0);
     for (let i = 0; i < 400; i++) duckLife(0.25); out.full = f.list.some(e => e.clutch > 0);
     // no drake: one comes over from a bunch near
-    const a = herdGroup('duck', H.P.x + 220, H.P.z, { found: true }), b = herdGroup('duck', H.P.x + 220, H.P.z + 60, { found: true });   // (the others past `seek`)
+    const a = herdGroup('duck', H.P.x + 220, H.P.z, { found: true }), b = herdGroup('duck', H.P.x + 220, H.P.z + 60, { found: true });   // (the others further off: the nearest with one to spare comes)
     herdMake('duck', a.x, a.z, { grp: a, male: false, age: 4, life: 50 }); for (let i = 0; i < 2; i++) herdMake('duck', b.x + i, b.z, { grp: b, male: true, age: 4, life: 50 }); updateHerds(0, 0);
     // (each lacks what the other has: whichever's dice come up first sends one over: a drake to her, or she to them)
     const met = () => a.list.some(e => e.male) || b.list.some(e => !e.male);

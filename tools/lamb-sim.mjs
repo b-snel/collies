@@ -1,7 +1,7 @@
 // Headless lambing test: `node tools/lamb-sim.mjs [--trials N] [--hunger H] [--trough FOOD] [--set k=v ...]`.
 // The player's evening: the flock grazes by the valley camp from 13:00 (hunger 0.5), is penned at 19:30 with the gate
 // shut, and the night runs to 6:30. Reports how many are well fed (under T.breedHunger) through the evening, how many
-// ewes the rams courted, and the lambs born at dawn.
+// ewes the rams courted, and the lambs born at dawn (checks: every ewe fit to lamb does, T.lambChance forced: off the dice).
 import { open } from './harness.mjs';
 const args = process.argv.slice(2), ti = args.indexOf('--trials'), trials = ti >= 0 ? +args[ti + 1] : 3;
 const tr = args.indexOf('--trough'), trough = tr >= 0 ? +args[tr + 1] : 0;
@@ -9,9 +9,9 @@ const hi = args.indexOf('--hunger'), hunger0 = hi >= 0 ? +args[hi + 1] : 0.5;   
 const sets = {}; args.forEach((a, i) => { if (a === '--set') { const [k, v] = args[i + 1].split('='); sets[k] = +v; } });
 const h = await open({ query: '?sim&debug' });
 let fails = 0; const ok = (name, cond) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}`); if (!cond) fails++; };
-const runs = [];
+const runs = [], plain = !trough && hunger0 === 0.5 && !Object.keys(sets).length;   // checks: as tuned (but the lambing roll: below)
 for (let k = 0; k < trials; k++) {
-  const r = await h.page.evaluate(({ trough, sets, hunger0 }) => {
+  const r = await h.page.evaluate(({ trough, sets, hunger0, plain }) => {
     const { G, T, step, pens, setGate } = GAME; Object.assign(T, sets);
     if (!G.players.length) GAME.startGame({ kind: 'bot', index: 0 });
     GAME.resetGame(); G.players[0].bot = {}; for (const c of G.coyotes) c.gone = true;
@@ -32,14 +32,14 @@ for (let k = 0; k < trials; k++) {
     watch(20.5); fedLog['20:30'] = fed();
     watch(22); fedLog['22:00'] = fed();
     watch(2); fedLog['02:00'] = fed();
-    const lambs0 = G.stats.born;
-    watch(6.5);
+    const lambs0 = G.stats.born, lc = T.lambChance; if (plain) T.lambChance = 1;   // (a fit ewe lambs at 0.95: half of them on the tuned 0.5 is dice, not what's checked)
+    watch(6.5); T.lambChance = lc;
     out.fedLater = fedLog; out.ewesCourted = bred.size; out.lambsBorn = G.stats.born - lambs0; out.dawnHunger = +(adults().reduce((a, s) => a + s.hunger, 0) / adults().length).toFixed(2);
     return out;
-  }, { trough, sets, hunger0 });
+  }, { trough, sets, hunger0, plain });
   console.log(JSON.stringify(r)); runs.push(r);
 }
-if (!trough && hunger0 === 0.5 && !Object.keys(sets).length) {   // checks: as tuned
+if (plain) {
   const ewes = runs.reduce((a, r) => a + r.ewes, 0), lambs = runs.reduce((a, r) => a + r.lambsBorn, 0);
   ok(`grazing all afternoon, all well fed by penning (${runs.map(r => r.fedAtPenning).join(', ')})`, runs.every(r => +r.fedAtPenning.split('/')[0] === r.rams + r.ewes));
   ok(`the rams court the ewes (${runs.map(r => r.ewesCourted + '/' + r.ewes).join(', ')})`, runs.every(r => r.ewesCourted >= r.ewes * 0.7));

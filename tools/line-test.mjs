@@ -192,7 +192,7 @@ try {
   await C.page.fill('#netName', 'Cuz');
   await C.page.click('#netJoinBtn');
   await until(C, () => !NET.role, null, 40000).catch(() => {});
-  await sleep(400);   // (the panel's redrawn every 120 ms)
+  await until(C, () => !/Linking|Connecting|Finding/.test(document.getElementById('netStatus').textContent), null, 10000).catch(() => {});   // (the panel's redrawn every 120 ms, a busy box: later)
   const stuck = await C.page.evaluate(() => ({ role: NET.role, msg: document.getElementById('netStatus').textContent }));
   check('no relay to be had: asks /turn each try, then "couldn\'t link up (free relay ✖)"', !stuck.role && /couldn't link up.*\(free relay ✖\)/.test(stuck.msg) && C.hits.length >= 2, { ...stuck, turnAsked: C.hits.length });
 

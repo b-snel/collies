@@ -96,13 +96,14 @@ ok(`untreated: slower, dead in ~${r6.hours} h (${r6.range.join('-')}), a body`, 
 
 // 7. the vagabond's 🧪: doses straight to Hank; he jabs the sick; jabbed, never again
 const r7 = await h.page.evaluate(() => {
-  const { G, T, MARKET, buyWare, HANK, vetWant, living, poxCatch, updatePox, renderOnce } = GAME, d = G.dogs[0], w = MARKET.wares.find(o => o.id === 'vaccine');
+  const { G, T, MARKET, buyWare, HANK, vetWant, living, poxCatch, updatePox, renderOnce, COUGARS } = GAME, d = G.dogs[0], w = MARKET.wares.find(o => o.id === 'vaccine');
   const want = [...vetWant()];
   const sick = living().filter(s => s.poxRate > 0), n = sick.length;
   G.wool = 40; HANK.meds.vaccine = 0; const kind = buyWare(w, d), spent = 40 - G.wool, one = HANK.meds.vaccine;
   while (HANK.meds.vaccine < n) buyWare(w, d);
   const doses = HANK.meds.vaccine; renderOnce(); const bag = HANK.model.vet.bag.visible;
   G.clock.hour = 9; H.calm();
+  for (const c of G.coyotes) c.gone = true; for (const k of COUGARS) if (k.state !== 'perch' && k.state !== 'away') k.state = 'away';   // (last night's still out: the clock's set past dawn)
   const c = GAME.CAMPS[2];
   sick.forEach((s, i) => { H.place(s, c.x + 30 + (i % 3) * 3, c.z + Math.floor(i / 3) * 3); s.pen = null; });   // (the rest well away)
   HANK.x = c.x + 40; HANK.z = c.z; HANK.vx = HANK.vz = 0; HANK.asleep = false; HANK.goal = null; HANK.care = null;
