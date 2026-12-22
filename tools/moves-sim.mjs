@@ -123,7 +123,10 @@ const tests = {
       for (const k of ['sheep', 'twin', 'dog']) {   // twin: a sheep as heavy as the dog
         H.reset(); H.place(d, P.x, P.z); d.yaw = Math.atan2(P.tx, P.tz); const e = k === 'dog' ? o : G.sheep[0];
         if (k === 'twin') { e.grow = 1; e.scale = Math.cbrt(GAME.boneMass(o, 'dog') / GAME.T.bone.mass.sheep); }
-        if (k === 'sheep') r.massRatio = H.r((GAME.puntK(d, GAME.boneMass(o, 'dog')) / GAME.puntK(d, GAME.boneMass(e, 'sheep'))) ** 1.5);   // by weight: flight ∝ k^1.5 (this sheep's)
+        if (k === 'sheep') {   // a ewe of punt.ref kg, k 1 (sheep[0]'s own size is dice: one near the dog's weight made the bound a coin flip)
+          e.grow = 1; e.scale = Math.cbrt(GAME.T.punt.ref / GAME.T.bone.mass.sheep);
+          r.massRatio = H.r((GAME.puntK(d, GAME.boneMass(o, 'dog')) / GAME.puntK(d, GAME.boneMass(e, 'sheep'))) ** 1.5);   // by weight: flight ∝ k^1.5 (this sheep's)
+        }
         for (const s of G.sheep) H.place(s, P.x - P.tx * 40, P.z - P.tz * 40);
         H.place(o, P.x - P.tx * 30, P.z - P.tz * 30); H.place(e, P.x + P.tx * 1.4, P.z + P.tz * 1.4);
         H.p.bot = H.to(P.tx, P.tz, { pounce: true }); GAME.step(0.025); H.p.bot = {};

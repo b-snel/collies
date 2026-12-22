@@ -17,6 +17,13 @@ await h.page.evaluate(() => {
     run: (sec, fn) => { for (let t = 0; t < sec; t += 0.025) { if (fn && fn(t)) return t; step(0.025); } return sec; },
     away: (except, x, z) => G.sheep.forEach((o, i) => { if (!except.includes(o)) H.place(o, x + (i % 6) * 2, z + Math.floor(i / 6) * 2); }),
     pounce: (d, tx, tz) => { const p = d.player, dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz); d.yaw = Math.atan2(dx, dz); d.pounceCD = 0; p.bot = H.inp(dx / l, dz / l, { pounce: true }); step(0.025); p.bot = {}; },
+    clear: (x0, z0, x1, z1) => {   // sheep out of a lunge's way, x0, z0 to x1, z1 (one in it is punted instead)
+      const w = GAME.T.pounceHitR + 0.8, l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l;
+      for (const o of G.sheep) {
+        const rx = o.x - x0, rz = o.z - z0, a = rx * ux + rz * uz, b = rz * ux - rx * uz, k = b < 0 ? -w : w;   // (along, across)
+        if (a > -w && a < l + w && Math.abs(b) < w) H.place(o, x0 + ux * a - uz * k, z0 + uz * a + ux * k);
+      }
+    },
     fresh: () => { GAME.resetGame(); const { T } = GAME; G.players[0].bot = {}; G.clock.hour = 10; for (const c of G.coyotes) c.gone = true; T.cast.on = T.mud.on = T.balk.on = false; },
   };
   GAME.startGame({ kind: 'bot', index: 0 });
@@ -178,7 +185,7 @@ const a = await run('apple', () => {
   H.run(15, () => G.stats.apples > 0); out.ate = G.stats.apples || 0; out.hungerDrop = +(h0 - s.hunger).toFixed(2);
   out.gone = APPLES.filter(x => x.tree === tr && x.st === 2).length;
   // a second shake straight away: more come down
-  H.place(d, tr.x - 3, tr.z + 0.5); H.pounce(d, tr.x, tr.z); H.run(0.5); out.down2 = APPLES.filter(x => x.tree === tr && x.st === 1).length;
+  H.place(d, tr.x - 3, tr.z + 0.5); H.clear(d.x, d.z, tr.x, tr.z); H.pounce(d, tr.x, tr.z); H.run(0.5); out.down2 = APPLES.filter(x => x.tree === tr && x.st === 1).length;
   // ones left lying rot in a couple of days; all grow back
   G.clock.day += 3; GAME.updateApples(); G.clock.day += 1; GAME.updateApples(); out.back = APPLES.filter(x => x.tree === tr && x.st === 0).length;
   // a full sheep doesn't bother
@@ -200,7 +207,7 @@ if (a) {
 const cr = await run('carry', () => {
   const { G, T, APPLE_TREES, APPLES, pens, step } = GAME; const out = {};
   const tr = APPLE_TREES[0], d = G.dogs[0], p = d.player, fx = (dx, dz) => H.inp(dx, dz, { grab: true });
-  const down = () => { H.place(d, tr.x - 3, tr.z); H.pounce(d, tr.x, tr.z); H.run(0.6); return APPLES.filter(a => a.tree === tr && a.st === 1); };
+  const down = () => { H.place(d, tr.x - 3, tr.z); H.clear(d.x, d.z, tr.x, tr.z); H.pounce(d, tr.x, tr.z); H.run(0.6); return APPLES.filter(a => a.tree === tr && a.st === 1); };
   const grab = a => { H.place(d, a.x - 1.1, a.z); d.yaw = Math.PI / 2; p.bot = { grab: true }; step(0.025); return d.holding === a; };
   // grabbed and carried
   H.fresh(); H.away([], tr.x + 90, tr.z + 90); let A = down(), a = A[0]; for (const o of A.slice(1)) o.st = 2;

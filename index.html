@@ -1270,10 +1270,11 @@ const T = {
   balk: { on: !SIM, chance: 0.5, r: 9, at: 2.4, hold: 0.15, block: 1.4, blockR: 5, max: 90, follow: 25, rush: 2.5 },
   // APPLE TREES (valley, Sweetgrass Meadow; one per `every` m of trail): a pounce into the trunk (hitR m) or a flying sheep shakes `drop`
   // of its n apples down; each grows back in regrowH h. A sheep hungrier than `hunger` within `see` m goes for one before grass
-  // (trotting, spd × brisk; tagging along with the flock it looks every `look` s): food: hunger off, eat s to munch. Grabbed (✊):
-  // carried; let go: dropped at the nose, or running, lobbed (toss: run × mul + add m/s, up m/s; bounce, roll m/s² to a stop).
+  // (trotting, spd × brisk; tagging along with the flock it looks every `look` s): food: hunger off, eat s to munch (jostled up to
+  // jostle m out of reach: munches on). Grabbed (✊): carried; let go: dropped at the nose, or running, lobbed (toss: run × mul + add m/s, up m/s;
+  // bounce, roll m/s² to a stop).
   // A dog slower than `take` m/s holding one: a hungry sheep comes and takes it from its mouth
-  apple: { every: 50, n: 6, drop: 3, regrowH: 10, hunger: 0.05, see: 24, food: 0.25, eatT: 1.6, hitR: 1.5, trunkR: 0.6, spread: [1.6, 3.6],
+  apple: { every: 50, n: 6, drop: 3, regrowH: 10, hunger: 0.05, see: 24, food: 0.25, eatT: 1.6, jostle: 0.4, hitR: 1.5, trunkR: 0.6, spread: [1.6, 3.6],
     spd: 1.6, look: 0.5, take: 1.2, toss: { mul: 1, add: 3, up: 4 }, bounce: 0.3, roll: 5, r: 0.2 },
   // Hank (the old shepherd) and his voice
   hankWalk: 2.6, hankJog: 5.4, hankR: 0.55, hankBehind: 10,   // m/s; m behind the dogs / the tail of the flock
@@ -7795,7 +7796,7 @@ function updateSheep(dt, dtH) {
         case 'apple': {   // APPLES: over to it, head down, munch
           const a = s.apple;
           if (!a || a.st !== 1 || a.by !== s || !appleUp(a)) { if (a && a.by === s) a.by = null; s.apple = null; s.state = 'idle'; s.thinkT = Math.min(s.thinkT, 0.3); break; }
-          const n = sheepNav(s, a.x, a.z), d = n.d, reach = 0.45 + 0.4 * s.grow;
+          const n = sheepNav(s, a.x, a.z), d = n.d, reach = 0.45 + 0.4 * s.grow + (s.appleT > 0 ? T.apple.jostle : 0);   // (munching: a nudge doesn't put it off)
           if (d > reach && appleSwap(s, a, d, reach)) break;   // (standing on another's apple, it on mine: swap)
           if (d > reach) { dX = n.x; dZ = n.z; spd = T.sheepWalk * T.calmBrisk * T.apple.spd * (d < 2 ? 0.6 : 1); acc = 5; s.appleT = 0; }
           else {
@@ -12018,7 +12019,6 @@ function hankRopeFree() {
     && (!hk.care || hk.care.kind === 'bury')
     && !hk.tending
     && !hk.digging
-    && !(hk.lift > 0)
     && !hankThreats(T.hankNap.wakeR).length
     && !fireDue()
     && !hk.rescue
@@ -12062,7 +12062,8 @@ function hankRope(R) {
   if (hk.ropeWant === R) {
     const e = hankRopeEnd(R);
     if (R.tug || e < 0 || !R.holders.length || G.time > hk.ropeWantT || !hankRopeFree()) { hk.ropeWant = null; hk.ropeAgain = G.time + 2; hk.goal = null; return; }
-    hk.ropeEnd = e; const m = ropeMouth(hk, _rmA);
+    hk.ropeEnd = e; if (hk.climb) return;   // (astride a fence: once he's over)
+    const m = ropeMouth(hk, _rmA);
     if (Math.hypot(R.x[e] - m.x, R.z[e] - m.z) < K.take || Math.hypot(R.x[e] - hk.x, R.z[e] - hk.z) < K.take) {
       hk.rope = R; hk.ropeI = e; hk.ropeWant = null; hk.goal = null; R.holders.push(hk); R.live = 2; R.found = true;
       ropeFx('bite', R.x[e], R.z[e]); tugStart(R);
@@ -12074,7 +12075,7 @@ function hankRope(R) {
   hank(null, pick(["A tug, is it?", "Oho! Gie's that!"]), { force: true });
 }
 // hankGoal: the far end of the rope he's after
-function hankRopeGoal() { const hk = HANK, R = hk.ropeWant; if (!R || !(hk.ropeEnd >= 0)) return null; return { x: R.x[hk.ropeEnd], z: R.z[hk.ropeEnd], stop: 0.35, noShy: true }; }
+function hankRopeGoal() { const hk = HANK, R = hk.ropeWant; if (!R || !(hk.ropeEnd >= 0)) return null; const x = R.x[hk.ropeEnd], z = R.z[hk.ropeEnd]; return { x, z, stop: 0.35, noShy: true, pen: penAt(x, z) }; }   // (in the pen he's in: no climbing out)
 // tugStep: he walks back, heaving on the beat (tiring in the end); a dog stepping in just then: he stumbles (GIVE)
 function hankTug(R, dt, beat, hk = HANK) {   // (hk: the VAGABOND too)
   const U = R.tug, K = hk === HANK ? T.rope.tug.hank : hk.isLlama ? T.llama.tug : hk.isWild ? T.wild.tug : hk.isChamp ? T.trial.tug : T.vag.tug, sd = hk.tugSide;   // (LLAMAS: as strong as it is: L.str; TRIALS: the champion)
