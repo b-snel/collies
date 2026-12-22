@@ -16,8 +16,8 @@ const r = await h.page.evaluate(() => {
     d.x = c.x - 1.5; d.z = c.z; d.vx = d.vz = 0; d.pounceCd = 0; d.stunT = 0; d.pounceT = 0; d.holding = null;
     // aim straight at it: world dir (1,0) -> screen-space input
     const R = { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, F = { x: -Math.SQRT1_2, z: -Math.SQRT1_2 };
-    G.players[0].bot = { mx: R.x, my: -F.x, pounce: true }; tick(1); G.players[0].bot = { mx: R.x, my: -F.x }; tick(6); G.players[0].bot = {};
-    log.push({ before: st, courage: cour, airAfter: !!c.air, tumble: +c.tumble.toFixed(2) });
+    G.players[0].bot = { mx: R.x, my: -F.x, pounce: true }; let air = 0; tick(1); G.players[0].bot = { mx: R.x, my: -F.x }; for (let i = 0; i < 6; i++) { tick(1); if (c.air) air++; } G.players[0].bot = {};   // (on any of the steps: it can be down again by the last)
+    log.push({ before: st, courage: cour, airAfter: air > 0, air, tumble: +c.tumble.toFixed(2) });
     tick(40);
   }
   return { log, finalState: c.state, gone: !!c.gone };
