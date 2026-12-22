@@ -7029,7 +7029,7 @@ function startUnstick(s, wx, wz) {
   let best = null, bs = -1e9; const wl = Math.hypot(wx, wz) || 1;
   for (let k = 0; k < 12; k++) for (const r of [3, 5, 8, 12]) {
     const a = k / 12 * TAU, ux = Math.cos(a), uz = Math.sin(a), x = s.x + ux * r, z = s.z + uz * r, sd = sdfAt(x, z);
-    if (sd < 2 || (s.pen ? !insidePen(s.pen, x, z, 1.5) : !!penAt(x, z))) continue;
+    if (sd < 2 || (s.pen ? !insidePen(s.pen, x, z, 1.5) : !!penAt(x, z)) || iceK(x, z) > 0 || crevAt(x, z, 1)) continue;   // (MOUNTAIN PASS: not out onto the ice, the gate's too, nor a crack)
     const sc = Math.min(sd, 5) * 0.5 + (ux * wx + uz * wz) / wl * 0.8 - r * 0.06 + (sheepLOS(s.x, s.z, x, z) ? 0.6 : 0);
     if (sc > bs) { bs = sc; best = { x, z }; }
   }
@@ -13973,7 +13973,7 @@ function falconCome(target) {   // (also the debug key V, and tests)
   return true;
 }
 function falconGrab(F, e) {
-  const C = T.falcon; F.target = null; F.state = 'carry'; F.t = 0; F.vy = 5; F.vx *= 0.3; F.vz *= 0.3;   // a heave of the wings: up and away
+  const C = T.falcon; F.target = null; F.state = 'carry'; F.t = 0; F.vy = F.boss && !e.isDog ? 0 : 5; F.vx *= 0.3; F.vz *= 0.3;   // a heave of the wings: up and away (THE GREAT FALCON with a sheep: no, it struggles off low)
   burst(e.x, e.y + 0.7, e.z, 14, '#d8d0c0', { speed: 3, up: 3, size: 0.14 }); Sound.screech(panOf(e.x, e.z), 0.18);
   if (e.isDog) {
     if (e.holding) releaseHold(e, false);
@@ -18329,10 +18329,10 @@ function updateHank(dt) {
   hk.swim = hk.trunks && hankDeep(hk.x, hk.z);   // RESCUE: in his trunks, out of his depth: swimming
   const spd = hk.asleep || d < g.stop || hk.easeAt ? 0 : hk.swim ? Math.min(T.rescue.swim, (d - g.stop) * 1.5 + 0.5)
     : g.rescue ? Math.min(T.rescue.run, (d - g.stop) * 2 + 0.6) * (overWater(hk.x, hk.z) ? 0.5 : 1)   // RESCUE: running
-    : (g.carry ? Math.min(T.remains.walk, (d - g.stop) * 1.1 + 0.4) : d > 20 ? T.hankJog : Math.min(T.hankWalk, (d - g.stop) * 1.1 + 0.4)) * (overWater(hk.x, hk.z) ? 0.45 : 1);   // wading the river: slow (VET: a body on his shoulders: steady)
+    : (g.carry ? Math.min(T.remains.walk, (d - g.stop) * 1.1 + 0.4) : d > 20 ? T.hankJog : Math.min(T.hankJog, T.hankWalk + (g.pace || 0), (d - g.stop) * 1.1 + 0.4 + (g.pace || 0))) * (overWater(hk.x, hk.z) ? 0.45 : 1);   // wading the river: slow (VET: a body on his shoulders: steady; a patient walking off: its pace on top)
   // keep clear of the flock and of walls: steer round, don't push through
   let ax = 0, az = 0;
-  if (!g.noShy && !hk.asleep) for (const s of G.sheep) { if (s.dead) continue; const ex = hk.x - s.x, ez = hk.z - s.z, e2 = ex * ex + ez * ez; if (e2 > 9 || e2 < 1e-6) continue; const e = Math.sqrt(e2), k = (3 - e) / 3; ax += ex / e * k; az += ez / e * k; }   // (noShy: lets him walk among the sheep)
+  if (!g.noShy && !hk.asleep && !hk.easeAt) for (const s of G.sheep) { if (s.dead) continue; const ex = hk.x - s.x, ez = hk.z - s.z, e2 = ex * ex + ez * ez; if (e2 > 9 || e2 < 1e-6) continue; const e = Math.sqrt(e2), k = (3 - e) / 3; ax += ex / e * k; az += ez / e * k; }   // (noShy: lets him walk among the sheep; standing easy: he stands)
   const sd = swimSdfAt(hk.x, hk.z); if (sd < 2) { const gr = swimGrad(hk.x, hk.z); ax += gr.x * (2 - sd) * 0.8; az += gr.z * (2 - sd) * 0.8; }
   if (!hk.trunks && !g.rescue && seaDeep(hk.x + ux * 1.5, hk.z + uz * 1.5)) { const gr = sdfGrad(hk.x, hk.z); ax += gr.x * 1.2; az += gr.z * 1.2; }   // OPEN WATER: dressed, he keeps out of the sea
   let tvx = ux * spd + ax * 1.5, tvz = uz * spd + az * 1.5;
@@ -19082,7 +19082,8 @@ function careGoal() {
     let ux = p ? p.x - s.x : hk.x - s.x, uz = p ? p.z - s.z : hk.z - s.z, l = Math.hypot(ux, uz);
     if (l < 1) { ux = hk.x - s.x; uz = hk.z - s.z; l = Math.hypot(ux, uz) || 1; }
     const r = s.r + T.hankR - 0.25;   // (a step in from his reach: one grazing on ahead of him, he keeps up with it close enough)
-    return { x: s.x + ux / l * r, z: s.z + uz / l * r, stop: 0.2, noShy: true, pen: p, face: s };
+    const ax = s.x - hk.x, az = s.z - hk.z, pace = Math.max(0, (s.vx * ax + s.vz * az) / (Math.hypot(ax, az) || 1));   // (walking on away from him: he steps it up as much, else he never closes)
+    return { x: s.x + ux / l * r, z: s.z + uz / l * r, stop: 0.2, noShy: true, pen: p, face: s, pace };
   }
   const g = j.g, sl = j.Y.slots[j.slot];
   if (j.phase === 'fetch') return { x: g.x, z: g.z, stop: 0.6, noShy: true, pen: penAt(g.x, g.z), face: g };

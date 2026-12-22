@@ -23,7 +23,7 @@
     the walk-on `move`; milling `wander`. A melted path ahead: bent onto it and along it, keener (`meltLean`: the Melt's path). None within `stop` m of the camp, above it, off the floor, by the side trail's mouth, within
     `edge` m of the arena. The camps only (not the yeti's campfire, nor his pen's); the last is the ice cave (`caveUp`: along the floor
     till it's near, across to its mouth, in; from above it: back down to it, till he's beaten). The cold: a lit fire up within `draw` m first (the top's: as ever); one behind only within `back` m past it, or freezing
-    (`freeze`). Calm ones go round the ice and the cracks along their edge, however keen. The ice gate shut, the flock below it: its foot
+    (`freeze`). Calm ones go round the ice and the cracks along their edge, however keen; stuck, their way out's never onto them (`startUnstick`). The ice gate shut, the flock below it: its foot
     (`GATE.foot`, `gateHold`: in to `hold` m short of its edge, none on up; `kb`: grass back down still counts less), no fire past it.
     A lane through: to its foot, up it (`gateLead`), on to the next camp past it (the base camp left behind). Host only (sheep).
   - **Base camp** (`T.pass.base`, `f.base`): a fire at the foot of the climb, added after world gen's draws (world gen never sees it). Lit

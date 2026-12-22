@@ -1,7 +1,7 @@
 # Hank
 
 - **Hank never leans on a wall.** A pen in his way: round it, one side, kept (`hankRound`, `hk.round`); a goal in it: over
-  the fence (`hankCross`). Blocked short of his spot he stands easy (`hk.easeAt`, till it moves or he's shoved off where he stood); far off, a hop and a sidestep (`hk.sideT`).
+  the fence (`hankCross`). Blocked short of his spot he stands easy (`hk.easeAt`, till it moves or he's shoved off where he stood; no shying off the sheep meanwhile); far off, a hop and a sidestep (`hk.sideT`).
 - **Hank calls out only what he sees** (`hankSees`). Night at the campfire he
   sleeps on a mat (`hankNap`, silent); a predator within `T.hankNap.wakeR` wakes
   him shouting.
@@ -19,7 +19,7 @@
   fast-forward while one bleeds.
 - **Vet** (`VET`, `T.vet`): the vagabond's second row 💉 🩹 💊 🧪 🪏 goes straight
   to Hank (`giveHank`; 🧪: doses for the pox, `docs/pox.md`). Stocked, he walks (over fences) to the worst-off he can cure
-  (`HANK.care`, `s.state 'treat'`), before shearing (even the one he is shearing). His jobs: a dog down (RESCUE, above all), fire, patients, a tug, shearing, burials, then sleep (`hankWorkDue`: work keeps him up, or gets him up). Over sick sheep: icon +
+  (`HANK.care`, `s.state 'treat'`; one walking off: he steps it up by its pace, `g.pace`; not caught in `giveUp` s: later), before shearing (even the one he is shearing). His jobs: a dog down (RESCUE, above all), fire, patients, a tug, shearing, burials, then sleep (`hankWorkDue`: work keeps him up, or gets him up). Over sick sheep: icon +
   life ring; over Hank: what he's short of. Lines only for what he sees.
 - **Burial** (`YARDS`, `T.remains`): his last job (`buryCan`): with a shovel, by day, nothing prowling, no
   patient, shearing or tug to do, not while the flock's up the pass, Hank carries a body (within `reach`) to the nearest camp's cemetery, digs,
