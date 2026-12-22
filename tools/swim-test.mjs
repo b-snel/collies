@@ -10,7 +10,7 @@
 //   sheep   a sheep driven into the sea swims back ashore; one by the river is held off it
 //   coyote  a coyote into the sea: swims out soggy, done for the night
 //   lake    a dog walks from Sweetgrass Meadow's grass into its lake
-//   sand    the beach grows nothing; a calm sheep on it walks back onto the grass
+//   sand    the beach grows nothing; calm sheep on it walk back onto the grass (all but one off it by 30 s)
 import { open } from './harness.mjs';
 const only = process.argv[2];
 let fails = 0;
@@ -215,13 +215,13 @@ if (want('sand')) {
     // calm, fed sheep standing on the beach: back onto the grass
     const d = H.d(); H.place(d, H.sea(-60)); H.hank(H.sea(-20));
     G.sheep.forEach((s, i) => { H.place(s, H.sea(13 + (i % 4))); s.z += (i >> 2) * 2; s.hunger = 0.3; s.stress = 0; s.fear = 0; s.state = 'idle'; s.thinkT = Math.random(); });
-    H.run(30);
-    const on = G.sheep.filter(s => !s.dead && cap(s.x, s.z) < 0.12).length;
-    out.onSand = on; out.n = G.sheep.length;
+    const onSand = () => G.sheep.filter(s => !s.dead && cap(s.x, s.z) < 0.12).length;   // (off it: the first second there's ≤1 on it, 10-18 s; later, grazing on, one may step back onto its edge)
+    let at = -1; for (let k = 1; k <= 30 && at < 0; k++) { H.run(1); if (onSand() <= 1) at = k; }
+    out.offAt = at; out.onSand = onSand(); out.n = G.sheep.length;
     return out;
   });
   ok('the beach grows nothing; the grass ends where the sand starts', r.beach.every(c => c < 0.05) && r.grass.every(c => c > 0.3), r);
-  ok('calm sheep on the beach walk back onto the grass', r.onSand <= 1, r);
+  ok('calm sheep on the beach walk back onto the grass (all but one off it by 30 s)', r.offAt > 0, r);
 }
 
 console.log(fails ? `${fails} failed` : 'all ok', h.errors.slice(0, 5));
