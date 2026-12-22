@@ -14,7 +14,8 @@
   Grown: on its own. **Old** from `old` (`duckOldK`): paler, slower (`slow`, `e.pep`); gone at `e.life` (a few feathers). **Mating** (by day): a
   grown drake and a free hen in a bunch (`duckHenFree`: no brood, no clutch, not too old), `mateP` an hour × room (1 − n / `cap`, clutches to come
   counted; ♥); she hatches `clutch` ducklings `incubH` h on (`e.clutch`, `duckHatch`), her coat or the drake's (`e.dad`). No drake (or hen) in a
-  bunch: one comes over from a bunch within `seek` m with one to spare (`duckVisit`; out of sight: it's there; both near: it walks). Never past
+  bunch: one comes over from a bunch within `seek` m with one to spare (`duckVisit`; both out of sight: it's there, from within `seekFar`: it
+  flies, so a far bunch left all drakes or all hens doesn't die out; both near: it walks). Never past
   `T.duck.max`. `duckLife`: every `tick` h, every bunch, near or far (`HERD.lifeH`, `HERD.born`, `HERD.died`).
 - **Imprint** (IMPRINT): a duckling whose mum dies (`e.orphan`, `herdRemove`) takes the first dog within `imprintR` m for its mum (`duckImprint`,
   `e.dog`, ♥, cheeps): trails it in a line (`duckLead`, `dogGap` m back; a walking dog outruns them, creeping it doesn't; left behind, they
