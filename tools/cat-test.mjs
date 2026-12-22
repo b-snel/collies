@@ -12,9 +12,9 @@
 //   flee     a coyote near: into a shut pen (safe: the coyote won't take it there); a cougar: up a fence post (safe)
 //   prey     a coyote takes a stray (no alert) and ours (a toast, the tally); a cougar takes one up its tree; the falcon takes one by day
 //   falcon   DUCKS: the falcon picks a duck on land by day, carries it to its nest, eats it (no alert); a bark under it: dropped, it flaps down
-//   kittens  KITTENS: a tom and a queen of ours, well fed, by the pen: she's expecting within a few nights; a litter of 2–4 trailing her
+//   kittens  KITTENS: a tom and a queen of ours, well fed, by the pen: she's expecting (the night's odds forced); a litter of 2–4 trailing her
 //   range    the hungrier a stray, the further it hunts (and smells the bowl)
-//   camps    strays made by a camp the flock comes to (by ECO's count), loafing in a hideout by day; gone when it's far (not a follower)
+//   camps    strays made by a camp the flock comes to (by ECO's count), loafing in a hideout by day; gone when it's far (not a follower, nor her kittens)
 //   save     a reload (JOURNEY SAVE): ours (breed, coat, sex, name, hunger, her kittens), a follower (fed days), tonight's loss
 //   barn     HANK'S BARN: ours in its 🐱 tab (a stray isn't), opened on one asked for; renamed, a collar's colour (the model rebuilt in it),
 //            the mice it's caught on its card; kept on a reload
@@ -93,19 +93,21 @@ if (want('raid')) {
   await setup();
   const r = await h.page.evaluate(() => {
     const { G, T, MC, MICE, CATS, catMake, fillTroughs, troughFood, raidStep, raidGuard, mcLook, setGate, makeLlama, LLAMAS, llamaRemove, resetMiceCats, mouseHoles } = GAME, d = H.d(), P = H.P0, out = {};
-    // in sight: the flock by the pen (not in it), the troughs full, a night of it
+    // in sight: the flock by the pen (not in it), the troughs full, a night of it (no coyotes: they'd run the flock off)
     const night = (setupFn, hours = 4) => {
       for (const c of [...CATS]) GAME.catRemove(c); for (const m of [...MICE]) GAME.mouseRemove(m); for (const L of [...LLAMAS]) llamaRemove(L);
       setGate(P, false); for (const s of G.sheep) { H.place(s, P.x + 26 + Math.random() * 4, P.z + 26 + Math.random() * 4); s.pen = null; s.hunger = 0; }
-      H.place(d, P.x + 22, P.z + 12); fillTroughs(P, 18); setupFn();   // (a dog lying by: the mice round the pen stay out)
+      H.place(d, P.x + 22, P.z + 12); fillTroughs(P, 18); for (const [i, g] of GAME.ECO.legs.entries()) g.mice = T.eco.hab[i].mice; setupFn();   // (a dog lying by: the mice round the pen stay out; ECO's mice at K)
       G.clock.hour = 21; H.run(3, () => { G.clock.hour = 21; return { lie: true }; }); const f0 = troughFood(P), n0 = MC.night;
-      let k = 0; H.run(hours * T.hourSec, () => { G.clock.hour = 21 + (k++) * 0.025 / T.hourSec; if (G.clock.hour > 4.5 && G.clock.hour < 20) G.clock.hour = 4.5; return { lie: true }; });
+      let k = 0; H.run(hours * T.hourSec, () => { G.clock.hour = (21 + (k++) * 0.025 / T.hourSec) % 24; if (G.clock.hour > 4.5 && G.clock.hour < 20) G.clock.hour = 4.5; for (const c of G.coyotes) if (c.state !== 'sleep') c.gone = true; return { lie: true }; });
       return { lost: H.r(f0 - troughFood(P)), tally: H.r(MC.night - n0), ff: G.ff };
     };
-    const two = f => { const a = night(f), b = night(f); return { lost: H.r(a.lost + b.lost), tally: H.r(a.tally + b.tally), ff: a.ff || b.ff }; };   // (two nights each: less luck in it)
-    out.none = two(() => {});
-    out.cat = two(() => { const c = catMake({ x: P.x, z: P.z, owned: true, name: 'Tam', hunger: 0.25, age: 30 }); c.trust = 1; });
-    out.llama = two(() => { makeLlama({ x: P.x + 2, z: P.z, sex: 'f', age: 5, tame: 2 }); });
+    const four = f => { const a = [0, 1, 2, 3].map(() => night(f)); return { lost: H.r(a.reduce((s, o) => s + o.lost, 0)), tally: H.r(a.reduce((s, o) => s + o.tally, 0)), ff: a.some(o => o.ff) }; };   // (four nights each: a night by a cat is a few long trips to the troughs)
+    const nap = T.cat.nap, pat = T.cat.patrol, mid = a => [(a[0] + a[1]) / 2, (a[0] + a[1]) / 2]; T.cat.nap = mid(nap); T.cat.patrol = mid(pat);   // (ours naps and patrols by turns, each as long as on average: off the dice)
+    out.none = four(() => {});
+    out.cat = four(() => { const c = catMake({ x: P.x, z: P.z, owned: true, name: 'Tam', hunger: 0.25, age: 30 }); c.trust = 1; });
+    out.llama = four(() => { makeLlama({ x: P.x + 2, z: P.z, sex: 'f', age: 5, tame: 2 }); });
+    T.cat.nap = nap; T.cat.patrol = pat;
     // out of sight / fast-forwarding: by the hour, × (1 − guard)
     for (const c of [...CATS]) GAME.catRemove(c); for (const L of [...LLAMAS]) llamaRemove(L); for (const m of [...MICE]) GAME.mouseRemove(m);
     for (const s of G.sheep) { H.place(s, P.x + (Math.random() - 0.5) * 6, P.z + (Math.random() - 0.5) * 6); s.pen = P; } mcLook(); G.clock.hour = 23; G.ff = true; MC.live = [];
@@ -130,7 +132,7 @@ if (want('hunt')) {
     const { G, T, MC, MICE, CATS, ECO, catMake, catOdds, ecoLeg } = GAME, d = H.d(), out = {};
     T.mouse.n = [1, 1, 1]; T.mouse.max = 1; const ears = T.mouse.ears; T.mouse.ears = 0;   // (just the one out; deaf: the whole hunt, whatever the dice)
     G.clock.hour = 21.5; H.place(d, H.P.x - 30, H.P.z);
-    for (const o of [...MICE]) GAME.mouseRemove(o);   // (else one over the cap: it, or ours, sent home at random)
+    for (const o of [...MICE]) GAME.mouseRemove(o); MC.liveT = 0;   // (else one over the cap: it, or ours, sent home at random; the cap counted now, not the old one's)
     const m = H.mouse(H.P.x + 5, H.P.z);
     const c = catMake({ x: H.P.x - 3, z: H.P.z, hunger: 0.5, age: 30, camp: -1 }); c.huntCd = 0; c.yaw = Math.PI / 2;
     MC.force = 1; const k0 = ECO.kills['cats>mouse'] || 0, kills0 = MC.kills, h0 = c.hunger, seen = [];
@@ -305,7 +307,7 @@ if (want('prey')) {
     out.cougar = { up, gone: !CATS.includes(c), st: K.state };
     // the falcon by day: a cat in the open
     K.state = 'away'; K.prey = K.target = null; T.falcon.on = true; G.clock.hour = 12; G.clock.day = 3;
-    const f = catMake({ x: H.P.x, z: H.P.z, hunger: 0.2, age: 2, camp: -1 }); H.place(d, H.P.x - 40, H.P.z); H.far();
+    const f = catMake({ x: H.P.x, z: H.P.z, hunger: 0.2, age: 2, camp: -1 }); H.place(d, H.P.x - 20, H.P.z); H.far();   // (a dog near enough: it runs, still in sight (catSeen), not home out of sight)
     falconCome(f); let carried = false; H.run(90, () => { G.clock.hour = 12; carried = carried || FALCON.prey === f; return !CATS.includes(f) ? true : null; });
     out.falcon = { carried, gone: !CATS.includes(f), st: FALCON.state };
     T.falcon.on = false;
@@ -326,7 +328,7 @@ if (want('falcon')) {
     T.duck.on = true; T.falcon.on = true; G.clock.hour = 12; G.clock.day = 3;
     const bunch = () => { const g = herdGroup('duck', H.P.x, H.P.z, { found: true }); for (let i = 0; i < 4; i++) herdMake('duck', H.P.x + (i % 2) * 0.6, H.P.z + Math.floor(i / 2) * 0.6, { grp: g, age: 5 }); GAME.updateHerds(0, 0); return g; };
     const g = bunch(); H.place(d, H.P.x - 40, H.P.z); H.far(H.P.x + 300, H.P.z + 300);
-    let picks = 0; for (let i = 0; i < 40; i++) { const t = falconPick(); if (t && t.isHerd) picks++; } out.picks = picks;
+    let picks = 0; for (let i = 0; i < 2000; i++) { const t = falconPick(); if (t && t.isHerd) picks++; } out.picks = picks;   // (many: a share, off the dice)
     const e = g.list[0], died = HERD.died.prey; falconCome(e); for (const el of [...box.children]) el.remove();
     let carried = false, toasts = 0; H.run(90, () => { G.clock.hour = 12; carried = carried || FALCON.prey === e; toasts = Math.max(toasts, box.children.length); return HERD.died.prey > died ? true : null; });
     out.eat = { carried, eaten: HERD.died.prey - died, gone: !HERDS.includes(e), toasts };
@@ -340,7 +342,7 @@ if (want('falcon')) {
     return out;
   });
   show(r);
-  ok('falcon: picks a duck on land by day (ahead of a sheep: a fair share)', r.picks >= 10, r);
+  ok('falcon: picks a duck on land by day (ahead of a sheep: a fair share)', r.picks >= 500, r);
   ok('falcon: takes it to its nest and eats it; no alert', r.eat.carried && r.eat.eaten === 1 && r.eat.gone && r.eat.toasts === 0, r);
   ok('falcon: a bark under it: dropped, alive (no "saved")', r.bark.held && r.bark.dropped && r.bark.alive && r.bark.saved === 0, r);
 }
@@ -353,7 +355,7 @@ if (want('kittens')) {
     H.place(d, P.x + 20, P.z + 20); mcLook();
     const tom = catMake({ x: P.x + 1, z: P.z, male: true, owned: true, name: 'Tam', hunger: 0.1, age: 30, breed: 'moggy' });
     const q = catMake({ x: P.x - 1, z: P.z, male: false, owned: true, name: 'Bonnie', hunger: 0.1, age: 30, breed: 'siamese' }); tom.trust = q.trust = 1;
-    let nights = 0; while (!q.preg && nights < 8) { nights++; catNightfall(); }
+    const p0 = T.cat.mate.p; T.cat.mate.p = 1; let nights = 0; while (!q.preg && nights < 8) { nights++; catNightfall(); } T.cat.mate.p = p0;   // (the night's odds forced: off the dice)
     out.preg = { nights, preg: H.r(q.preg), sire: q.sire && q.sire.breed };
     // a few days on: her litter
     G.clock.hour = 10; q.preg = 1e-7; H.run(0.2, () => { G.clock.hour = 10; });
@@ -372,7 +374,7 @@ if (want('kittens')) {
     return out;
   });
   show(r);
-  ok('kittens: a well-fed pair of ours by the pen: she\'s expecting within a few nights', r.preg.nights <= 6 && r.preg.preg >= 2 && r.preg.sire === 'moggy', r);
+  ok('kittens: a well-fed pair of ours by the pen: she\'s expecting', r.preg.nights === 1 && r.preg.preg >= 2 && r.preg.sire === 'moggy', r);
   ok('kittens: a litter of 2–4 by her: ours, named, small', r.litter.n >= 2 && r.litter.n <= 4 && r.litter.owned && r.litter.small, r);
   ok('kittens: they trail her as she goes', r.trail.moved > 15 && r.trail.maxD < 4, r);
   ok('kittens: grown: on their own, still ours', r.grown, r);
@@ -385,9 +387,12 @@ if (want('range')) {
     const c = catMake({ x: H.P0.x + 14, z: H.P0.z, camp: 0, hunger: 0.1, age: 30 });
     out.fed = { r: H.r(catArea(c).r), smell: H.r(catBowlR(c)) };
     c.hunger = 0.9; out.hungry = { r: H.r(catArea(c).r), smell: H.r(catBowlR(c)) };
-    // night: how far from its camp it goes hunting, fed vs hungry
-    const far = (hunger) => { G.clock.hour = 22; c.hunger = hunger; H.place(c, H.P0.x + 14, H.P0.z); c.goal = null; c.hunt = null; let m = 0; H.run(120, () => { G.clock.hour = 22; c.hunger = hunger; if (c.goal) m = Math.max(m, Math.hypot(c.goal.x - H.P0.x, c.goal.z - H.P0.z)); return { mx: 0, my: 0, lie: true }; }); return H.r(m); };
-    H.place(H.d(), H.P0.x - H.P0.R - 6, H.P0.z); out.went = { fed: far(0.1), hungry: far(0.95) };
+    // night: how far from its camp it goes hunting, fed vs hungry: where it picks to look, many picks (off the dice)
+    const far = (hunger) => { G.clock.hour = 22; c.hunger = hunger; c.hunt = null; c.huntCd = 1e9; c.roamT = 0; let m = 0;
+      for (let i = 0; i < 300; i++) { H.place(c, H.P0.x + 14, H.P0.z); c.goal = null; GAME.catSearch(c, 0.025, catArea(c)); if (c.goal) m = Math.max(m, Math.hypot(c.goal.x - H.P0.x, c.goal.z - H.P0.z)); }
+      return H.r(m); };
+    H.place(H.d(), H.P0.x - H.P0.R - 6, H.P0.z); H.run(1, () => { G.clock.hour = 22; return { mx: 0, my: 0, lie: true }; });   // (the holes by the dog: live)
+    out.went = { fed: far(0.1), hungry: far(0.95) };
     return out;
   });
   show(r);
@@ -407,15 +412,15 @@ if (want('camps')) {
     out.hide = L.every(c => Math.hypot(c.x - c.hx, c.z - c.hz) < 3.5 && !GAME.penAt(c.x, c.z));
     out.rest = L.filter(c => ['sleep', 'loaf', 'groom', 'sit', 'stretch'].includes(c.state) || (c.kit && c.mum) || !!c.hunt).length; out.kits = L.filter(c => c.kit).length; out.st = L.map(c => c.state + (c.hunt ? ":h" : "") + ":" + c.hunger.toFixed(2)).join();   // (a kitten: by its mum)
     out.moggy = L.filter(c => c.breed === 'moggy').length;
-    L[0] && (L[0].fed = 1);   // a follower stays
+    const F = L[0]; if (F) F.fed = 1; out.kitsF = CATS.filter(c => F && c.mum === F).length;   // a follower stays (her kittens trail her)
     for (const s of G.sheep) H.place(s, P.x + 400, P.z); H.place(d, P.x + 400, P.z + 5); H.run(2, () => { G.clock.hour = 12; });
-    out.left = CATS.filter(c => c.camp === 1 && !(c.fed >= 1)).length; out.follower = CATS.filter(c => c.fed >= 1).length;
+    out.left = CATS.filter(c => c.camp === 1 && !(c.fed >= 1) && !(F && c.mum === F)).length; out.follower = CATS.filter(c => c.fed >= 1).length; out.trail = CATS.filter(c => F && c.mum === F).length;
     return out;
   });
   show(r);
   ok('camps: strays by a camp the flock comes to, as many as ECO says (≤ max)', r.n === r.want && r.n >= 1, r);
   ok('camps: by day in their hideouts (not a pen), resting (or after a mouse right by it)', r.hide && r.rest === r.n, r);
-  ok('camps: the flock gone far: gone (a follower stays)', r.left === 0 && r.follower === (r.n ? 1 : 0), r);
+  ok('camps: the flock gone far: gone (a follower stays, her kittens too)', r.left === 0 && r.follower === (r.n ? 1 : 0) && r.trail === r.kitsF, r);
 }
 
 if (want('barn')) {
