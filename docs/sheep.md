@@ -56,7 +56,8 @@
   nobody's rolled round a corner and out the back, and a box's push can't put anything (dogs too) over the
   fence. Not after air, a carry, a gate's sweep (`fenT = -1`) or a move further than a shove.
 - **An open gate leaf** (`p.gateSeg`): pressed into it, a sheep slides along it off its free end, not into the hinge
-  corner; past the end, round it (`T.gateRound`), not shoved on out.
+  corner; past the end, round it (`T.gateRound`), not shoved on out. Each A* search (`findPath`) fences it where it hangs
+  (`navLeaf`; the grid has gates shut): a way round the pen goes round its free end, not through it.
 - **Ram bravery** (`s.brave` 0…1, `T.brave`): under `ramMin` a ram never
   fights, braver ones charge more and further, past `cougar` cougars too.
   Lambs take mostly the sire's (`sireBrave`). Scales everyone's stress gain.

@@ -804,7 +804,7 @@ const T = {
   fleeBase: 2.0, fleeGain: 6.8, fleeStress: 0.8, panicRun: 1.6,   // flee speed = base + gain*fear + stress bonus (+panicRun when panicked), capped by run
   sheepTrot: 3.8, penWalk: 1.6, courtWalk: 2.2,
   gatePocketOut: 2.2,    // a sheep caught behind an open gate (between the leaf and the fence) walks out away from the hinge this hard
-  gateRound: 6,          // heading into an open gate's leaf within this many m (the nav grid doesn't know it): round its free end
+  gateRound: 6,          // heading into an open gate's leaf within this many m (straight at it: only a path, navLeaf, knows it): round its free end
   moveMin: 1.0,          // a calm sheep joins neighbours moving faster than this (m/s); scale it with sheepWalk or the flock coasts on
   pressSteer: 0.9,         // how far a moving dog's pressure bends toward its direction of travel (at 8 m/s)
   stressCalmSpd: 6,        // a dog closing on a sheep slower than this (m/s) doesn't stress it by speed alone
@@ -12550,19 +12550,20 @@ expose(() => ({ BONES, spawnBone, killBone, updateBones, boneMass, puntK, boneGr
 
 // =====================================================================
 // NAVIGATION — A* on the 1 m grid so coyotes find their way round pens,
-// rocks and the river. Fences are rasterized into navFence for the search;
+// rocks and the river. Fences are rasterized into navFence for the search
+// (an open leaf too, where it hangs, for each search: navLeaf);
 // line-of-sight checks test the real fence segments (and the gate where it
 // actually hangs right now).
 // =====================================================================
 const navFence = new Uint8Array(GN);   // 1 = fence, 2 + pen index = that pen's gateway
-function stampSeg(s, val, rad) {
+function stampSeg(s, val, rad, keep) {   // keep: [k, was, …] to put back (navLeaf)
   const i0 = Math.max(0, Math.floor(Math.min(s.ax, s.bx) - rad - GMINX)), i1 = Math.min(GX - 1, Math.ceil(Math.max(s.ax, s.bx) + rad - GMINX));
   const j0 = Math.max(0, Math.floor(Math.min(s.az, s.bz) - rad - GMINZ)), j1 = Math.min(GZ - 1, Math.ceil(Math.max(s.az, s.bz) + rad - GMINZ));
   const abx = s.bx - s.ax, abz = s.bz - s.az, L2 = abx * abx + abz * abz || 1;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const x = GMINX + i, z = GMINZ + j, t = clamp(((x - s.ax) * abx + (z - s.az) * abz) / L2, 0, 1);
     const dx = x - (s.ax + abx * t), dz = z - (s.az + abz * t);
-    if (dx * dx + dz * dz <= rad * rad) { const k = j * GX + i; if (val === 1 || navFence[k] === 0) navFence[k] = val; }
+    if (dx * dx + dz * dz <= rad * rad) { const k = j * GX + i; if (keep && navFence[k] !== val) keep.push(k, navFence[k]); if (val === 1 || navFence[k] === 0) navFence[k] = val; }
   }
 }
 function stampNav() {   // (again after bought troughs go: VENDOR kitSet)
@@ -12573,6 +12574,13 @@ function stampNav() {   // (again after bought troughs go: VENDOR kitSet)
 }
 stampNav();
 const gateOpen = p => p.gateT > 0.45;
+// a leaf swung open, where it hangs now (the grid has each gate shut, in its gateway): a fence for one search, then put back
+const LEAF = [];
+function navLeaf(on) {
+  if (on) { for (const p of pens) if (!p.deck && Math.abs(p.phi || 0) > 0.2) stampSeg(p.gateSeg, 1, 0.75, LEAF); return; }
+  for (let i = 0; i < LEAF.length; i += 2) navFence[LEAF[i]] = LEAF[i + 1];
+  LEAF.length = 0;
+}
 function navFree(k) { const f = navFence[k]; return blk[k] === 0 && (f === 0 || (f > 1 && gateOpen(pens[f - 2]))); }
 function segX(ax, az, bx, bz, cx, cz, dx, dz) {
   const d1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax);
@@ -12618,7 +12626,7 @@ function findPath(sx, sz, tx, tz, maxExp = 7000, haz = null) {   // haz: zones t
   NAV.calls++;
   const gen = ++NAV.gen, s = cellIdxAt(sx, sz), t = cellIdxAt(tx, tz), ti = t % GX, tj = (t / GX) | 0;
   const hOf = k => { const dx = Math.abs(k % GX - ti), dz = Math.abs(((k / GX) | 0) - tj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-  NAV.hn = 0; NAV.seen[s] = gen; NAV.g[s] = 0; NAV.from[s] = -1; heapPush(s, hOf(s));
+  NAV.hn = 0; NAV.seen[s] = gen; NAV.g[s] = 0; NAV.from[s] = -1; heapPush(s, hOf(s)); navLeaf(true);
   let best = s, bestH = hOf(s), exp = 0;
   while (NAV.hn > 0 && exp < maxExp) {
     const k = heapPop(); if (NAV.done[k] === gen) continue; NAV.done[k] = gen; exp++;
@@ -12636,6 +12644,7 @@ function findPath(sx, sz, tx, tz, maxExp = 7000, haz = null) {   // haz: zones t
       NAV.seen[nk] = gen; NAV.g[nk] = g; NAV.from[nk] = k; heapPush(nk, g + hOf(nk) * 1.05);
     }
   }
+  navLeaf(false);
   const cells = []; for (let k = best; k !== -1 && cells.length < 4000; k = NAV.from[k]) cells.push(k);
   cells.reverse();
   const pts = cells.map(k => ({ x: GMINX + k % GX, z: GMINZ + ((k / GX) | 0) }));
