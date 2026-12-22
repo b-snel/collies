@@ -459,10 +459,14 @@ try {
     requestAnimationFrame(() => { d.player.bot = { mx: CAM_R.x, my: -CAM_F.x, grab: true }; setTimeout(() => { d.player.bot = { grab: true }; }, 1200); });
     return { i: R.i, back };
   });
-  await sleep(3500);   // (dragged 1.2 s, then it slides to a stop)
-  const ropeH = await A.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.kind !== 'net'); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
-  const ropeG = await B.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.slot === 0); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
-  const ropeErr = Math.max(...ropeH.x.map((x, k) => Math.hypot(x - ropeG.x[k], ropeH.z[k] - ropeG.z[k])));
+  await sleep(1500);   // (dragged 1.2 s, then it slides to a stop: on the host, then the guest's caught up; a loaded machine's slow to, so wait for it)
+  await until(A, i => { const R = GAME.ROPES[i]; let m = 0; for (let k = 0; k < R.n; k++) m = Math.max(m, Math.abs(R.x[k] - R.px[k]), Math.abs(R.z[k] - R.pz[k])); return m < 0.002; }, ropeAt.i, 8000).catch(() => {});
+  let ropeH, ropeG, ropeErr = Infinity;
+  for (const t0 = Date.now(); ropeErr >= 0.3 && Date.now() - t0 < 5000; await sleep(200)) {
+    ropeH = await A.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.kind !== 'net'); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
+    ropeG = await B.page.evaluate(i => { const R = GAME.ROPES[i], d = GAME.G.dogs.find(d => d.player.slot === 0); return { held: d.holding === R, at: d.ropeI, x: Array.from(R.x), z: Array.from(R.z) }; }, ropeAt.i);
+    ropeErr = Math.max(...ropeH.x.map((x, k) => Math.hypot(x - ropeG.x[k], ropeH.z[k] - ropeG.z[k])));
+  }
   const place = () => A.page.evaluate(i => {   // the guest's dog by the end the host's isn't holding, facing it; else further in, till Ⓧ there takes the rope (not a dog by it)
     const R = GAME.ROPES[i], a = GAME.G.dogs.find(d => d.player.kind !== 'net'), b = GAME.G.dogs.find(d => d.player.kind === 'net');
     a.vx = a.vz = 0; a.player.bot = { grab: true };   // (the host's dog still, holding on)
