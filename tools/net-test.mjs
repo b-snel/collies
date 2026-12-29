@@ -386,9 +386,12 @@ try {
   const [pA, pB] = await Promise.all([probed(A), probed(B)]);
   const peak = r => Math.max(...r.filter(x => x[1]).map(x => x[1][2]));
   const kinds = [...new Set(pB.filter(x => x[1] && x[1][3]).map(x => x[1][3]))];
-  const pEndA = pA[pA.length - 1][1], pEndB = pB[pB.length - 1][1];
-  check('a punted sheep flies, spins and lands on the guest too', peak(pB) > 1.2 && Math.abs(peak(pB) - peak(pA)) < 0.6 && kinds.includes('punt') && pB.some(x => x[1] && x[1][4]) && !pEndB[3] && Math.hypot(pEndA[0] - pEndB[0], pEndA[1] - pEndB[1]) < 0.5,
-    { peakHost: r2(peak(pA)), peakGuest: r2(peak(pB)), kinds, landedErr: r2(Math.hypot(pEndA[0] - pEndB[0], pEndA[1] - pEndB[1])) });
+  // landed: where the host's is, once the guest's caught up (it's off again at once: a busy box is behind)
+  const sheepAt = P => P.page.evaluate(id => { const s = GAME.G.sheep.find(s => s.id === id); return [s.x, s.z, !!s.air]; }, puntId);
+  let landErr = 9, landed = false;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000; await sleep(200)) { const [a, b] = await Promise.all([sheepAt(A), sheepAt(B)]); landErr = Math.hypot(a[0] - b[0], a[1] - b[1]); landed = !a[2] && !b[2]; if (landed && landErr < 0.5) break; }
+  check('a punted sheep flies, spins and lands on the guest too', peak(pB) > 1.2 && Math.abs(peak(pB) - peak(pA)) < 0.6 && kinds.includes('punt') && pB.some(x => x[1] && x[1][4]) && landed && landErr < 0.5,
+    { peakHost: r2(peak(pA)), peakGuest: r2(peak(pB)), kinds, landed, landedErr: r2(landErr) });
   // a gate swung on the host swings on the guest (the valley camp's)
   await Promise.all([probe(A, () => GAME.pens[1].phi), probe(B, () => GAME.pens[1].phi)]);
   await A.page.evaluate(() => GAME.toggleGate(GAME.pens[1]));
