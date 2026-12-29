@@ -98,6 +98,7 @@ if (want('sheep')) {
     const { G, T } = GAME, d = G.dogs[0], p = d.player, out = {};
     const s = G.sheep.find(o => !o.ram && !o.lamb), x = s.x, z = s.z;
     for (const o of G.sheep) if (o !== s) H.place(o, x + 40, z + 40);
+    for (const b of GAME.BUCKETS) if (Math.hypot(b.x - x, b.z - z) < 15) { b.x += 60; b.z += 60; }   // (else Ⓧ held takes one up)
     // held out of reach: it bites as it gets there; lost (a slip) with Ⓧ still down: no bite till it's let go
     H.place(d, x - 6, z, Math.PI / 2); p.bot = {}; H.grab(p); out.early = !d.holding; H.place(s, x, z); H.place(d, x - 2, z, Math.PI / 2); H.run(0.1); out.reached = d.holding === s;
     GAME.releaseHold(d, false); H.place(s, x, z); H.place(d, x - 2, z, Math.PI / 2); H.run(0.2); out.locked = !d.holding;

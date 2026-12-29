@@ -2,7 +2,7 @@
 //   holes    mouse holes round every camp's pen and in the grass along the trail: none in the water, a pen, the canyon; every screen the same
 //   mice     out by their holes near the flock: many by night, few by day; a dog comes: down their holes; out of range: gone
 //   raid     RAID: mice by the flock's pen at night eat its stored food; ours in the pen cuts it hard, a llama doesn't (in sight, and by the hour)
-//   hunt     THE HUNT: a cat sees a mouse, stalks (freezes while it's up), wiggles, pounces, pins, bites, eats it (forced odds): the mouse is
+//   hunt     THE HUNT: a cat sees a mouse, stalks (freezes while it's up), wiggles, pounces, pins, bites, eats it (forced odds; well fed: plays with it first): the mouse is
 //            gone, its hunger down, ECO's mice one fewer; the odds: busy and unaware better, alert or a kitten worse, hungry better
 //   hunger   rises by the hour; a fish lowers it; starving: ours gone (a toast, the tally), a stray gone without a word
 //   adopt    THE BOWL: a stray waits while a dog's by the bowl, comes when it lies still a way off; fed on 3 days: ours (a name, the tally,
@@ -130,7 +130,7 @@ if (want('hunt')) {
   await setup();
   const r = await h.page.evaluate(() => {
     const { G, T, MC, MICE, CATS, ECO, catMake, catOdds, ecoLeg } = GAME, d = H.d(), out = {};
-    T.mouse.n = [1, 1, 1]; T.mouse.max = 1; const ears = T.mouse.ears; T.mouse.ears = 0;   // (just the one out; deaf: the whole hunt, whatever the dice)
+    T.mouse.n = [1, 1, 1]; T.mouse.max = 1; const ears = T.mouse.ears, play = T.cat.play; T.mouse.ears = T.cat.play = 0;   // (just the one out; deaf; no playing with it, it may get off home: the whole hunt, whatever the dice)
     G.clock.hour = 21.5; H.place(d, H.P.x - 30, H.P.z);
     for (const o of [...MICE]) GAME.mouseRemove(o); MC.liveT = 0;   // (else one over the cap: it, or ours, sent home at random; the cap counted now, not the old one's)
     const m = H.mouse(H.P.x + 5, H.P.z);
@@ -139,7 +139,12 @@ if (want('hunt')) {
     let froze = false;
     H.run(60, () => { G.clock.hour = 21.5; if (seen.at(-1) !== c.state) seen.push(c.state); if (c.state === 'freeze' && m.state === 'sit') froze = true; return !MICE.includes(m) && c.state !== 'eat' ? true : null; });
     out.states = seen.join(' '); out.gone = !MICE.includes(m); out.hunger = [H.r(h0), H.r(c.hunger)]; out.eco = (ECO.kills['cats>mouse'] || 0) - k0; out.kills = MC.kills - kills0; out.froze = froze;
-    MC.force = null; T.mouse.ears = ears;
+    // well fed, it plays: bats it about, lets it run; then has it again, or it's off home
+    for (const o of [...MICE]) GAME.mouseRemove(o); T.cat.play = 99;
+    const m2 = H.mouse(H.P.x + 5, H.P.z); Object.assign(c, { hunt: null, mouse: null, hunger: 0, huntCd: 0, state: 'sit' }); H.place(c, H.P.x + 2, H.P.z);
+    let had = false; out.play = { let: false, end: '' };
+    H.run(60, () => { G.clock.hour = 21.5; if (c.state === 'play') had = true; if (had && !m2.heldBy && !m2.dead) out.play.let = true; out.play.end = m2.dead ? 'eaten' : m2.state === 'hide' || !MICE.includes(m2) ? 'home' : !c.hunt ? 'lost' : ''; return had && out.play.end ? true : null; });
+    MC.force = null; T.mouse.ears = ears; T.cat.play = play;
     const O = (st, alert = 0, kit = false, hunger = 0) => { const cc = { kit, hunger }, mm = { state: st, alert, run: null }; return catOdds(cc, mm); };
     out.odds = { busy: H.r(O('nibble')), alert: H.r(O('sit', 1)), kit: H.r(O('nibble', 0, true)), hungry: H.r(O('nibble', 0, false, 1)), base: H.r(O('walk')) };
     return out;
@@ -148,6 +153,7 @@ if (want('hunt')) {
   ok('hunt: it stalks, wiggles, pounces, pins, bites and eats', ['stalk', 'wiggle', 'pounce', 'pin', 'bite', 'eat'].every(has), r);
   ok('hunt: the mouse is gone, the cat\'s hunger down a mouse\'s worth', r.gone && r.hunger[0] - r.hunger[1] > 0.15, r);
   ok('hunt: ECO: the leg\'s mice one fewer (ecoEat)', r.kills === 1 && r.eco === 1, r);
+  ok('hunt: well fed, it plays with it, lets it run: eaten in the end, or off', r.play.let && !!r.play.end, r.play);
   ok('hunt: the odds: nibbling and unaware best, up and looking worse, a kitten worse, hungry tries harder', r.odds.busy > r.odds.base && r.odds.alert < r.odds.base && r.odds.kit < r.odds.busy && r.odds.hungry > r.odds.busy && r.odds.base > 0.25 && r.odds.base < 0.45, r);
 }
 

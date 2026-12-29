@@ -14363,13 +14363,14 @@ function passFireFind() {
   if (best.top) a = Math.atan2(PASS.hearth.z - best.z, PASS.hearth.x - best.x);   // (his campfire: from the side away from him)
   return { x: best.x + Math.cos(a) * 1.6, z: best.z + Math.sin(a) * 1.6, stop: 0.5, face: best, fire: best, light };
 }
+const fireInReach = f => Math.hypot(f.x - HANK.x, f.z - HANK.z) < 4.5;   // near enough to light it, blocked short of his spot
 const fireDue = () => !!passFireGoal()?.light;   // MOUNTAIN PASS: a fire to light: patients, shearing, ropes and burials wait
 // Hank at the fire he's after: kneels and lights it (T.pass.light s)
 function hankFire(dt) {
   const hk = HANK, g = hk.goal, f = g && g.fire;
   hk.lighting = false;
   if (!f || hk.asleep || G.mode !== 'play' || hk.trunks) { hk.lightAt = 0; return; }
-  if ((Math.hypot(g.x - hk.x, g.z - hk.z) > g.stop + 0.8 && !(hk.easeAt && Math.hypot(f.x - hk.x, f.z - hk.z) < 4.5)) || f.fuel > fireFull(f) * 0.8) { hk.lightAt = 0; return; }   // (the flock all round it: from as near as he gets)
+  if ((Math.hypot(g.x - hk.x, g.z - hk.z) > g.stop + 0.8 && !(hk.easeAt && fireInReach(f))) || f.fuel > fireFull(f) * 0.8) { hk.lightAt = 0; return; }   // (the flock all round it: from as near as he gets)
   hk.lighting = true; hk.lightAt = (hk.lightAt || 0) + dt;
   if (Math.random() < dt * 3) burst(f.x, f.y + 0.3, f.z, 2, '#ffd36b', { speed: 0.6, up: 1.2, size: 0.08, life: 0.5, grav: 2 });
   if (hk.lightAt > T.pass.light) { hk.lightAt = 0; const was = f.fuel; f.fuel = fireFull(f); fireFx(f.i, was > 0);
@@ -18325,7 +18326,8 @@ function updateHank(dt) {
   const g = hankGate(hk.goal) || hankCross(hk.goal) || caveDetour(hk, hk.goal) || hk.goal, dx = g.x - hk.x, dz = g.z - hk.z, d = Math.hypot(dx, dz) || 1e-4;   // (ICE GATE: wait, then up the lane; a goal in a pen: first the fence; THE ICE CAVE: round to its mouth)
   const w = hankRound(g) || g, wl = Math.hypot(w.x - hk.x, w.z - hk.z) || 1e-4, ux = (w.x - hk.x) / wl, uz = (w.z - hk.z) / wl;   // which way: round a pen in the way
   if (G.mode !== 'play') hk.asleep = false;
-  if (hk.easeAt && (Math.hypot(g.x - hk.easeAt.x, g.z - hk.easeAt.z) > 1.5 || Math.hypot(hk.x - hk.easeAt.hx, hk.z - hk.easeAt.hz) > 1.5)) hk.easeAt = null;   // blocked short of his spot: he's there, till it moves on (or he's shoved off where he stood)
+  if (hk.easeAt && (Math.hypot(g.x - hk.easeAt.x, g.z - hk.easeAt.z) > 1.5 || Math.hypot(hk.x - hk.easeAt.hx, hk.z - hk.easeAt.hz) > 1.5
+    || (hk.goal.light && !fireInReach(hk.goal.fire) && G.time - hk.easeAt.t > 3))) hk.easeAt = null;   // blocked short of his spot: he's there, till it moves on (or he's shoved off where he stood; a fire to light, too far off: he tries again)
   hk.swim = hk.trunks && hankDeep(hk.x, hk.z);   // RESCUE: in his trunks, out of his depth: swimming
   const spd = hk.asleep || d < g.stop || hk.easeAt ? 0 : hk.swim ? Math.min(T.rescue.swim, (d - g.stop) * 1.5 + 0.5)
     : g.rescue ? Math.min(T.rescue.run, (d - g.stop) * 2 + 0.6) * (overWater(hk.x, hk.z) ? 0.5 : 1)   // RESCUE: running
@@ -18374,7 +18376,7 @@ function updateHank(dt) {
     if (hk.stuckT > (far ? 3 : 1.5)) {
       if (Math.hypot(hk.x - hk.lastX, hk.z - hk.lastZ) < (far ? 1.2 : 0.4)) {
         if (far) { hk.hopT = 1.5; hk.sideT = 1.5; hk.side = -(hk.side || 1); if (!onScreen(hk.x, hk.y + 1, hk.z, 0.1)) hk.farT = 9; }
-        else hk.easeAt = { x: g.x, z: g.z, hx: hk.x, hz: hk.z };
+        else hk.easeAt = { x: g.x, z: g.z, hx: hk.x, hz: hk.z, t: G.time };
       }
       hk.stuckT = 0; hk.lastX = hk.x; hk.lastZ = hk.z;
     }
