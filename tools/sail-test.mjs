@@ -581,10 +581,12 @@ if (want('wind')) {
     // out on the open sea, the weather left to itself: the wind goes round in shifts that hold; gusts veer, lulls back
     seaStart({ under: true, leg: 0 }); T.sea.orca.from = 2; SEA.e = 0; SEA.n = -4000; SEA.hdg = 0; SEA.hoist = 0;
     const rel = [], tos = new Set(), seen = new Set(), up = [], down = []; let held = 0, n = 0;
+    const look = () => { for (const g of WIND.gusts) if (!seen.has(g)) { seen.add(g); (g.k > 0 ? up : down).push(g.veer); } };
     H.run(420, () => {
       H.steer(0); rel.push(H.wrap(WIND.dir - WIND.base)); tos.add(WIND.shiftTo.toFixed(4)); n++; if (Math.abs(WIND.shift - WIND.shiftTo) < 0.05) held++;
-      for (const g of WIND.gusts) if (!seen.has(g)) { seen.add(g); (g.k > 0 ? up : down).push(g.veer); }
+      look();
     });
+    H.run(900, () => { H.steer(0); look(); return up.length > 3 && down.length > 0; });   // (gusts and a lull still to come by: the dice)
     const avg = a => a.reduce((m, v) => m + v, 0) / Math.max(1, a.length);
     const st = [...tos].map(Number), steps = st.slice(1).map((v, i) => v - st[i]);   // (each shift's step: a veer or a back)
     Object.assign(out, { veered: steps.filter(d => d > 0).length, backed: steps.filter(d => d < 0).length, lo: H.deg(Math.min(...rel)), hi: H.deg(Math.max(...rel)), shifts: tos.size - 1, held: H.r(held / n), gust: H.deg(avg(up)), lull: H.deg(avg(down)), gusts: up.length, lulls: down.length,
@@ -597,7 +599,7 @@ if (want('wind')) {
     out.swellOff = H.deg(Math.abs(H.wrap(SWAVES[0].ang - SWAVES[0].off - (WIND.base + WIND.shift + Math.PI))));   // (how far it's still to come round: where it was before the shift is the last shifts' lag)
     return out;
   });
-  ok(`left to itself the wind goes round: ${r.shifts} shifts that hold (settled ${Math.round(r.held * 100)}% of the time; ${r.veered} veer, ${r.backed} back), ${r.lo}°…${r.hi}° off the leg's own`, r.shifts >= 5 && r.held > 0.5 && r.veered > 0 && r.backed > 0 && r.hi - r.lo > 30 && r.hi - r.lo < 110, r);   // (both ways: which side of the leg's own it wanders is the dice)
+  ok(`left to itself the wind goes round: ${r.shifts} shifts that hold (settled ${Math.round(r.held * 100)}% of the time; ${r.veered} veer, ${r.backed} back), ${r.lo}°…${r.hi}° off the leg's own`, r.shifts >= 5 && r.held > 0.5 && r.veered > 0 && r.backed > 0 && r.hi - r.lo > 20 && r.hi - r.lo < 110, r);   // (both ways: which side of the leg's own it wanders, and how far (30…70° on 56 seeds), is the dice)
   ok(`gusts veer (${r.gust}°, ${r.gusts} of them), lulls back (${r.lull}°, ${r.lulls})`, r.gusts > 3 && r.lulls > 0 && r.veers, r);
   ok(`60° round: the wind sea comes with it (${r.chop}° in 45 s, the wind ${r.wind60}°: gusts the rest), the swell lags (${r.swell}°): a cross sea; later it follows (${r.swellLate}°, ${r.swellOff}° to go)`, r.wind60 > 30 && r.chop > r.wind60 / 2 && r.swell < r.chop / 2 && r.swellLate > 30 && r.swellOff < 8, r);
 }
