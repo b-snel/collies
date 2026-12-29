@@ -478,6 +478,7 @@ if (!only || only === 'cave') {
     tc.x = f.x + 0.9; tc.z = f.z; tc.h = 0; GAME.step(0.025); out.torch = tc.lit > 0; GAME.torchHome(tc);
     // a sheep carried right up to its hearth: nobody catches in it
     { const s = living().filter(o => !o.ram && !o.lamb)[0], d = G.dogs[0]; s.x = f.x + C.ax * 3.2; s.z = f.z + C.az * 3.2; s.vx = s.vz = 0; d.x = f.x + C.ax * 4.8; d.z = f.z + C.az * 4.8; d.yaw = Math.atan2(-C.ax, -C.az); d.vx = d.vz = 0;
+      living().filter(o => o !== s && Math.hypot(o.x - d.x, o.z - d.z) < 5).forEach((o, i) => { o.x = f.x - C.ax * 4 - C.az * (i % 5 - 2) * 1.2; o.z = f.z - C.az * 4 + C.ax * (i % 5 - 2) * 1.2; o.vx = o.vz = 0; });   // (else it bites a nearer one)
       G.players[0].bot = { grab: true }; GAME.step(0.025); const held = s.heldBy === d; G.players[0].bot = toward(-C.ax, -C.az, { creep: true, grab: true }); let lit = false, near = 9;
       for (let t = 0; t < 3; t += 0.025) { GAME.step(0.025); if (s.burn > 0) lit = true; near = Math.min(near, Math.hypot(s.x - f.x, s.z - f.z)); } G.players[0].bot = {}; run(0.5); out.hearth = { held, lit, near: +near.toFixed(1) }; }
     // by night: the flock, left outside it (warm), comes in on its own; Hank asleep in it
@@ -505,6 +506,9 @@ if (!only || only === 'cave') {
     setup(C.s - 22, { hour: 10, hankS: C.s - 6 }); while (living().length < 50) G.sheep.push(GAME.makeSheep(0, 0, { age: 12 }));
     { const p = pathPoint(C.s - 22, 0); living().forEach((sh, i) => { sh.x = p.x + (i % 7) * 1.4 - 4.2; sh.z = p.z + Math.floor(i / 7) * 1.4 - 4; sh.vx = sh.vz = 0; sh.pen = null; sh.hunger = 0.2; sh.thirst = 0.1; sh.cold = 0.5; sh.snow = 0; }); }
     f.fuel = 18; out.fifty = { n: living().length, t: +run(60, () => living().every(q => inCave(q.x, q.z))).toFixed(1) };
+    // off to light the yeti's campfire, stood easy short of it (a sheep in his way, gone since), too far off to light it: he tries again
+    f.fuel = 18; top.fuel = 0; { const l = Math.hypot(f.x - top.x, f.z - top.z), ux = (f.x - top.x) / l, uz = (f.z - top.z) / l; HANK.x = top.x + ux * 6.8; HANK.z = top.z + uz * 6.8; HANK.vx = HANK.vz = 0; HANK.goal = null; HANK.easeAt = null; GAME.step(0.025);
+      const g = HANK.goal; HANK.easeAt = { x: g.x, z: g.z, hx: HANK.x, hz: HANK.z, t: G.time }; out.again = { goal: g.fire === top, t: +run(20, () => top.fuel > 0).toFixed(1) }; }
     return out;
   });
   const w = r.where;
@@ -518,6 +522,7 @@ if (!only || only === 'cave') {
   ok(`by night the flock comes in on its own (${r.nightIn} s); Hank asleep in it`, r.nightIn >= 0 && r.night, r);
   ok(`the yeti up, the flock in his arena: back down into the cave on its own (${r.backT} s), there to stay (${r.stay}); Hank lights his campfire (${r.campT} s) and goes back to the cave (${r.hankBack} s)`,
     r.woke && r.backT >= 0 && r.campT >= 0 && r.hankBack >= 0 && +r.stay.split('/')[0] >= +r.stay.split('/')[1] - 1, r);
+  ok(`blocked short of the campfire, too far off to light it: he tries again (lit in ${r.again.t} s)`, r.again.goal && r.again.t >= 0, r.again);
   ok(`a dog walks in among them: they keep to it (${r.calm} out)`, r.calm === 0, r);
   ok(`a snowball down the floor at a sheep in its mouth smashes on it (${r.ball.at} m from its middle): the sheep's fine`, !r.ball.hit && r.ball.at !== null && r.ball.at < 12, r.ball);
   ok(`a burning sheep and a lit torch against its ice: it holds (walled ${r.holds.walled}, shell up)`, r.holds.walled >= r.walled && r.holds.shell, r.holds);

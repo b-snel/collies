@@ -1,7 +1,7 @@
 # Hank
 
 - **Hank never leans on a wall.** A pen in his way: round it, one side, kept (`hankRound`, `hk.round`); a goal in it: over
-  the fence (`hankCross`). Blocked short of his spot he stands easy (`hk.easeAt`, till it moves or he's shoved off where he stood; no shying off the sheep meanwhile); far off, a hop and a sidestep (`hk.sideT`).
+  the fence (`hankCross`). Blocked short of his spot he stands easy (`hk.easeAt`, till it moves or he's shoved off where he stood; a fire to light and out of reach: 3 s, then he tries again; no shying off the sheep meanwhile); far off, a hop and a sidestep (`hk.sideT`).
 - **Hank calls out only what he sees** (`hankSees`). Night at the campfire he
   sleeps on a mat (`hankNap`, silent); a predator within `T.hankNap.wakeR` wakes
   him shouting.
